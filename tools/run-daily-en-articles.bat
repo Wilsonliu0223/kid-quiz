@@ -20,10 +20,18 @@ if not exist ".local\en-article-secrets.env" (
   exit /b 1
 )
 
+rem Load CURSOR_API_KEY from secrets if present (scheduled task has no Cursor UI login)
+for /f "usebackq eol=# tokens=1,* delims==" %%A in (".local\en-article-secrets.env") do (
+  if /I "%%A"=="CURSOR_API_KEY" set "CURSOR_API_KEY=%%B"
+)
+
 where agent >nul 2>&1
 if errorlevel 1 (
   echo agent CLI not found>> "%LOG%"
   exit /b 1
+)
+if not defined CURSOR_API_KEY (
+  echo WARN: CURSOR_API_KEY not set; agent may fail outside Cursor login>> "%LOG%"
 )
 where node >nul 2>&1
 if errorlevel 1 (
@@ -42,7 +50,7 @@ if not exist "tools\node_modules\harper.js" (
   )
 )
 
-agent --print --trust --force --sandbox disabled --approve-mcps --workspace "%CD%" --model cursor-grok-4.6-high -- "Read tools/daily-en-articles-prompt.txt and follow it exactly. Produce and upload today's ten English articles now." >> "%LOG%" 2>&1
+agent --print --trust --force --sandbox disabled --approve-mcps --workspace "%CD%" --model auto -- "Read tools/daily-en-articles-prompt.txt and follow it exactly. Produce and upload today's ten English articles now." >> "%LOG%" 2>&1
 set "ERR=%ERRORLEVEL%"
 echo ===== %DATE% %TIME% exit %ERR% =====>> "%LOG%"
 exit /b %ERR%
