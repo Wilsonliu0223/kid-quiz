@@ -33,7 +33,7 @@
       })();
     </script>
     <link rel="manifest" href="manifest.json" />
-    <link rel="stylesheet" href="css/app.css?v=app-v46.88" />
+    <link rel="stylesheet" href="css/app.css?v=app-v46.89" />
     <link rel="stylesheet" href="css/anqi.css?v=anqi-v20" />
     <script type="importmap">
       {
@@ -434,6 +434,7 @@
             <button type="button" class="chip chip-active" data-vision-camera="off">不啟用</button>
             <button type="button" class="chip" data-vision-camera="on">啟用</button>
           </div>
+          <p class="vision-size-hint">啟用鏡頭後，瀏覽器會再問一次相機權限；請選允許。Line／Facebook 內建瀏覽器常開不了，請用 Safari 或 Chrome 開本站。</p>
           <p class="vision-size-hint">一開始先練一題，不計分。每次從上、左、右和四個斜向裡抽 4 題，開口不重複。沒有正下方。把手停在開口方向 2 秒。</p>
           <p class="vision-prev" id="vision-prev" hidden></p>
           <button type="button" class="btn btn-secondary btn-block" id="btn-vision-log">視力紀錄</button>
@@ -3504,7 +3505,7 @@
         el.hidden = false;
         el.textContent = msg;
       };
-      import("./js/app.js?v=app-v46.88").catch((e) => {
+      import("./js/app.js?v=app-v46.89").catch((e) => {
         console.error(e);
         showLoadError(
           `程式載入失敗：${e.message || e}。請關閉分頁重開；若仍無效請到瀏覽器設定清除此網站快取。`,

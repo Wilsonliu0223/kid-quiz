@@ -157,6 +157,49 @@ async function createLandmarker() {
   }
 }
 
+function cameraFailMessage(err) {
+  const name = err?.name || "";
+  if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+    return "瀏覽器未允許鏡頭。請到網址左側設定允許相機，或改按綠圈／紅叉";
+  }
+  if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+    return "找不到鏡頭，請改按綠圈或紅叉";
+  }
+  if (name === "NotReadableError" || name === "TrackStartError") {
+    return "鏡頭被其他 App 占用，請關掉後再試，或改按綠圈／紅叉";
+  }
+  if (name === "SecurityError") {
+    return "此瀏覽器無法開鏡頭，請用 Safari／Chrome 開本站，或改按綠圈／紅叉";
+  }
+  return "鏡頭沒打開，請改按綠圈或紅叉";
+}
+
+async function openUserCamera() {
+  const media = navigator.mediaDevices;
+  if (!media?.getUserMedia) {
+    const err = new Error("getUserMedia missing");
+    err.name = "SecurityError";
+    throw err;
+  }
+  const attempts = [
+    { audio: false, video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } } },
+    { audio: false, video: { facingMode: "user" } },
+    { audio: false, video: true },
+  ];
+  let lastErr;
+  for (const constraints of attempts) {
+    try {
+      return await media.getUserMedia(constraints);
+    } catch (err) {
+      lastErr = err;
+      if (err?.name === "NotAllowedError" || err?.name === "PermissionDeniedError") {
+        throw err;
+      }
+    }
+  }
+  throw lastErr || new Error("camera failed");
+}
+
 /**
  * @param {HTMLVideoElement} video
  * @param {{ onStatus: (text: string) => void, onDirection: (dir: string) => void }} hooks
@@ -208,12 +251,9 @@ export function startArmCamera(video, hooks) {
   const run = async () => {
     hooks.onStatus("正在打開鏡頭…");
     try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
-      });
-    } catch {
-      hooks.onStatus("鏡頭沒打開，請改按綠圈或紅叉");
+      stream = await openUserCamera();
+    } catch (err) {
+      hooks.onStatus(cameraFailMessage(err));
       return;
     }
     if (stopped) {
@@ -222,11 +262,13 @@ export function startArmCamera(video, hooks) {
     }
     video.srcObject = stream;
     video.muted = true;
+    video.setAttribute("playsinline", "");
+    video.setAttribute("webkit-playsinline", "");
     video.playsInline = true;
     try {
       await video.play();
-    } catch {
-      hooks.onStatus("鏡頭沒打開，請改按綠圈或紅叉");
+    } catch (err) {
+      hooks.onStatus(cameraFailMessage(err));
       return;
     }
     hooks.onStatus("正在載入辨識…");
