@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>語音辨識診斷</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 16px; line-height: 1.5; }
+  h1 { font-size: 20px; margin: 0 0 8px; }
+  button { display: block; width: 100%; font-size: 18px; padding: 12px; margin: 8px 0; border-radius: 10px; border: 1px solid #888; background: #f4f4f4; }
+  button:disabled { opacity: .5; }
+  pre { background: #111; color: #0f0; padding: 10px; border-radius: 8px; white-space: pre-wrap; word-break: break-all; font-size: 13px; }
+  .hint { color: #555; font-size: 14px; }
+</style>
+</head>
+<body>
+<h1>語音辨識診斷</h1>
+<p class="hint">請用 Chrome 開。依序按下面每個按鈕，按下後對手機說「hello」，等結果出現再按下一個。全部按完後截圖整頁傳回來。</p>
+<button id="mic">1. 測麥克風（錄音用的）</button>
+<button data-lang="en-US">2. 測語音辨識：英文 en-US</button>
+<button data-lang="zh-TW">3. 測語音辨識：中文 zh-TW</button>
+<button data-lang="">4. 測語音辨識：不指定語言</button>
+<pre id="log"></pre>
+<script>
+const logEl = document.getElementById("log");
+const log = (s) => { logEl.textContent += s + "\n"; };
+const Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
+log("UA: " + navigator.userAgent);
+log("https: " + window.isSecureContext + "　辨識物件: " + (Ctor ? "有" : "沒有"));
+navigator.permissions?.query({ name: "microphone" })
+  .then((p) => log("麥克風權限: " + p.state))
+  .catch(() => log("麥克風權限: 查不到"));
+
+document.getElementById("mic").onclick = async () => {
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+    log("[麥克風] OK：" + s.getAudioTracks().map((t) => t.label || "audio").join(","));
+    s.getTracks().forEach((t) => t.stop());
+  } catch (e) {
+    log("[麥克風] 失敗：" + e.name + " " + e.message);
+  }
+};
+
+let busy = false;
+document.querySelectorAll("button[data-lang]").forEach((btn) => {
+  btn.onclick = () => {
+    if (busy || !Ctor) { if (!Ctor) log("沒有辨識物件，這個瀏覽器不支援"); return; }
+    busy = true;
+    const lang = btn.dataset.lang;
+    const tag = "[" + (lang || "不指定") + "]";
+    const t0 = Date.now();
+    const ms = () => ((Date.now() - t0) / 1000).toFixed(1) + "s";
+    const r = new Ctor();
+    if (lang) r.lang = lang;
+    r.interimResults = true;
+    r.continuous = false;
+    const ev = (name) => () => log(tag + " " + ms() + " " + name);
+    r.onstart = ev("start");
+    r.onaudiostart = ev("audiostart");
+    r.onspeechstart = ev("speechstart");
+    r.onresult = (e) => {
+      const res = e.results[e.results.length - 1];
+      log(tag + " " + ms() + " 聽到：" + res[0].transcript + (res.isFinal ? "（final）" : ""));
+    };
+    r.onerror = (e) => log(tag + " " + ms() + " 錯誤：" + e.error + (e.message ? " / " + e.message : ""));
+    r.onend = () => { log(tag + " " + ms() + " end"); busy = false; clearTimeout(timer); };
+    const timer = setTimeout(() => { log(tag + " 10 秒沒結束，強制停止"); try { r.abort(); } catch (_) {} busy = false; }, 10000);
+    try {
+      r.start();
+      log(tag + " 已呼叫 start，請說 hello");
+    } catch (e) {
+      log(tag + " start 失敗：" + e.name + " " + e.message);
+      busy = false;
+      clearTimeout(timer);
+    }
+  };
+});
+</script>
+</body>
+</html>
