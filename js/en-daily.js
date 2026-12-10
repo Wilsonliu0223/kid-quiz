@@ -37,6 +37,7 @@ import {
 } from "./en-morph.js?v=en-morph-v9";
 import { getSelectedChild } from "./store.js";
 import { logQuizResult } from "./score-log.js?v=score-log-v2";
+import { initShadow, openShadow, resetShadow } from "./en-shadow.js?v=en-shadow-v1";
 
 /** @type {{ showView: Function, showWarn?: Function, showOk?: Function, openEnSetup?: Function } | null} */
 let deps = null;
@@ -1226,6 +1227,16 @@ async function fillMorphology(entry, seq) {
 export function initEnDaily(d) {
   deps = d;
   bindUi();
+  initShadow({
+    getSentences: () => {
+      if (!current) return [];
+      const en = splitEnglishSentences(bodyForLevel(current));
+      const zh = alignedZhChunks(en) || [];
+      return en.map((s, i) => ({ en: s, zh: zh[i] || "" }));
+    },
+    beforeAudio: () => stopPlayBar(),
+  });
+  $("#btn-en-shadow-open")?.addEventListener("click", () => openShadow(0));
 }
 
 export function openEnHub() {
@@ -1237,6 +1248,7 @@ export function openEnHub() {
 
 /** 離開閱讀／對話頁時收掉播放列，避免擋住英語翻牌等畫面 */
 export function onEnViewChange(name) {
+  if (name !== "enDailyRead") resetShadow();
   if (name === "enDailyRead" || name === "enDailyDialogue") return;
   if (name === "enWritingRead") {
     stopPlayBar({ dismiss: true });
@@ -1685,6 +1697,7 @@ function openNextArticle() {
 
 function renderReader() {
   if (!current) return;
+  resetShadow();
   const cat = CAT_LABEL[current.category] || current.category;
   const sub = $("#en-daily-read-sub");
   if (sub) sub.textContent = `${level.toUpperCase()} · ${cat}`;

@@ -33,7 +33,7 @@
       })();
     </script>
     <link rel="manifest" href="manifest.json" />
-    <link rel="stylesheet" href="css/app.css?v=app-v46.90" />
+    <link rel="stylesheet" href="css/app.css?v=app-v46.91" />
     <link rel="stylesheet" href="css/anqi.css?v=anqi-v20" />
     <script type="importmap">
       {
@@ -949,6 +949,28 @@
           <h2 class="en-daily-title" id="en-daily-title"></h2>
           <p class="en-daily-title-zh" id="en-daily-title-zh" hidden></p>
           <div class="en-daily-article" id="en-daily-body"></div>
+          <button type="button" class="btn btn-secondary btn-block btn-en-shadow-open" id="btn-en-shadow-open">🎙 跟讀錄音</button>
+          <div id="en-shadow-card" class="en-shadow-card" hidden>
+            <div class="en-shadow-head">
+              <p class="label">跟讀錄音</p>
+              <span class="en-shadow-pos" id="en-shadow-pos"></span>
+              <button type="button" class="btn-text" id="btn-en-shadow-close">收起</button>
+            </div>
+            <p class="en-shadow-sent" id="en-shadow-sent"></p>
+            <p class="en-shadow-zh" id="en-shadow-zh" hidden></p>
+            <div class="en-shadow-btns">
+              <button type="button" class="btn btn-secondary" id="btn-en-shadow-model">🔊 聽標準音</button>
+              <button type="button" class="btn btn-primary btn-primary-en btn-en-shadow-rec" id="btn-en-shadow-rec">⏺ 錄音</button>
+              <button type="button" class="btn btn-secondary" id="btn-en-shadow-mine" disabled>▶ 聽我的</button>
+              <button type="button" class="btn btn-secondary" id="btn-en-shadow-both" disabled>🔁 對照</button>
+            </div>
+            <p class="en-shadow-status" id="en-shadow-status"></p>
+            <div class="en-shadow-score" id="en-shadow-score" hidden></div>
+            <div class="en-shadow-nav">
+              <button type="button" class="btn btn-secondary" id="btn-en-shadow-prev">◀ 上一句</button>
+              <button type="button" class="btn btn-secondary" id="btn-en-shadow-next">下一句 ▶</button>
+            </div>
+          </div>
           <p class="en-daily-review-strip" id="en-daily-review-strip" hidden></p>
           <div id="en-daily-cloze" class="en-cloze-card" hidden>
             <p class="label">填空</p>
@@ -3505,7 +3527,7 @@
         el.hidden = false;
         el.textContent = msg;
       };
-      import("./js/app.js?v=app-v46.90").catch((e) => {
+      import("./js/app.js?v=app-v46.91").catch((e) => {
         console.error(e);
         showLoadError(
           `程式載入失敗：${e.message || e}。請關閉分頁重開；若仍無效請到瀏覽器設定清除此網站快取。`,

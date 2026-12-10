@@ -11,6 +11,7 @@
  * 第一次記錄成績會自動建立「成績」工作表；造訪會自動建立「造訪」工作表。
  * 「英文文章」寫入見 docs/英文文章寫入試算表.md（需 Script Properties：EN_ARTICLE_WRITE_TOKEN）
  * 家用 Edge 語音：getTtsProxy / setTtsProxy（見 docs/家用Edge語音代理.md）
+ * 跟讀發音評分：assessPronunciation（需 Script Properties：AZURE_SPEECH_KEY、AZURE_SPEECH_REGION，例 eastasia）
  * 版本標記：EN_ARTICLE_API_VERSION（部署後可用 pingEnArticles 確認）
  */
 const SHEET_ZH = "國語";
@@ -18,7 +19,7 @@ const SHEET_SCORES = "成績";
 const SHEET_VISITS = "造訪";
 const SHEET_EN_ARTICLES = "英文文章";
 const QUIZ_TYPES = ["生字"];
-const EN_ARTICLE_API_VERSION = "2026-09-06-home-tts-v1";
+const EN_ARTICLE_API_VERSION = "2026-12-10-pron-v1";
 
 const EN_ARTICLE_HEADERS = [
   "日期",
@@ -94,6 +95,9 @@ function doPost(e) {
     }
     if (data.action === "setTtsProxy") {
       return setTtsProxy(data);
+    }
+    if (data.action === "assessPronunciation") {
+      return assessPronunciation(data);
     }
   } catch (err) {
     return jsonOut({ ok: false, error: String(err) });
@@ -390,6 +394,72 @@ function getTtsProxy() {
     url: url,
     ttsToken: readTtsProxyToken_(),
     updated: updated,
+  });
+}
+
+/**
+ * 跟讀發音評分：POST { action:"assessPronunciation", text, audioBase64 }
+ * audioBase64 為 16kHz 單聲道 16-bit WAV，30 秒內。金鑰只放 Script Properties，不給前端。
+ * Azure 免費 F0 每月 5 小時，用完會被拒絕，不會自動扣款。
+ */
+function assessPronunciation(p) {
+  const props = PropertiesService.getScriptProperties();
+  const key = String(props.getProperty("AZURE_SPEECH_KEY") || "").trim();
+  const region = String(props.getProperty("AZURE_SPEECH_REGION") || "").trim();
+  if (!key || !region) return jsonOut({ ok: false, error: "not_configured" });
+  const text = String(p.text || "").trim().slice(0, 600);
+  const audioBase64 = String(p.audioBase64 || "");
+  if (!text || !audioBase64) return jsonOut({ ok: false, error: "missing text or audio" });
+
+  const config = {
+    ReferenceText: text,
+    GradingSystem: "HundredMark",
+    Granularity: "Word",
+    Dimension: "Comprehensive",
+    EnableMiscue: true,
+  };
+  const url =
+    "https://" +
+    region +
+    ".stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1?language=en-US&format=detailed";
+  const res = UrlFetchApp.fetch(url, {
+    method: "post",
+    contentType: "audio/wav; codecs=audio/pcm; samplerate=16000",
+    headers: {
+      "Ocp-Apim-Subscription-Key": key,
+      Accept: "application/json",
+      "Pronunciation-Assessment": Utilities.base64Encode(
+        JSON.stringify(config),
+        Utilities.Charset.UTF_8
+      ),
+    },
+    payload: Utilities.base64Decode(audioBase64),
+    muteHttpExceptions: true,
+  });
+  const code = res.getResponseCode();
+  if (code !== 200) {
+    return jsonOut({ ok: false, error: "azure_" + code, detail: res.getContentText().slice(0, 200) });
+  }
+  const body = JSON.parse(res.getContentText() || "{}");
+  const best = body.NBest && body.NBest[0];
+  if (body.RecognitionStatus !== "Success" || !best) {
+    return jsonOut({ ok: false, error: "no_speech" });
+  }
+  const pa = best.PronunciationAssessment || best;
+  const words = (best.Words || []).map(function (w) {
+    const wa = w.PronunciationAssessment || w;
+    return { w: w.Word, score: wa.AccuracyScore, err: wa.ErrorType || "None" };
+  });
+  return jsonOut({
+    ok: true,
+    heard: best.Display || body.DisplayText || "",
+    scores: {
+      accuracy: pa.AccuracyScore,
+      fluency: pa.FluencyScore,
+      completeness: pa.CompletenessScore,
+      pron: pa.PronScore,
+    },
+    words: words,
   });
 }
 

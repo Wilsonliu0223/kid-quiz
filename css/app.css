@@ -9170,6 +9170,129 @@ body.en-gloss-open .en-play-accent-btn {
   border-radius: 12px;
   padding: 12px 14px;
 }
+.btn-en-shadow-open {
+  margin: 10px 0;
+}
+.en-shadow-card {
+  background: #f1f7ff;
+  border: 1px solid #b9d3f2;
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin: 10px 0;
+  scroll-margin-top: 12px;
+}
+.en-shadow-card[hidden] {
+  display: none;
+}
+.en-shadow-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.en-shadow-head .label {
+  margin: 0;
+}
+.en-shadow-pos {
+  flex: 1;
+  color: #5a6b82;
+  font-size: 0.9rem;
+}
+.en-shadow-sent {
+  margin: 8px 0 4px;
+  font-size: 1.15rem;
+  line-height: 1.55;
+  color: #1d2b40;
+}
+.en-shadow-zh {
+  margin: 0 0 8px;
+  color: #5a6b82;
+  font-size: 0.95rem;
+}
+.en-shadow-btns,
+.en-shadow-nav {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+.btn-en-shadow-rec.is-recording {
+  background: #d93838;
+  border-color: #d93838;
+  animation: en-shadow-pulse 1.2s ease-in-out infinite;
+}
+@keyframes en-shadow-pulse {
+  50% {
+    opacity: 0.7;
+  }
+}
+.en-shadow-status {
+  min-height: 1.3em;
+  margin: 8px 0 0;
+  color: #44546a;
+  font-size: 0.92rem;
+}
+.en-shadow-score {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed #b9d3f2;
+}
+.en-shadow-score[hidden] {
+  display: none;
+}
+.en-shadow-total {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+.en-shadow-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0;
+}
+.en-shadow-chip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid currentColor;
+  font-size: 0.85rem;
+}
+.en-shadow-words {
+  margin: 6px 0;
+  line-height: 2;
+}
+.en-shadow-word {
+  border: none;
+  border-radius: 6px;
+  padding: 2px 6px;
+  font-size: 1.05rem;
+  background: #fff;
+  cursor: pointer;
+}
+.en-shadow-word.is-miss {
+  color: #8a8f98;
+  text-decoration: line-through;
+}
+.en-shadow-total.is-good,
+.en-shadow-chip.is-good,
+.en-shadow-word.is-good {
+  color: #1f8a46;
+}
+.en-shadow-total.is-ok,
+.en-shadow-chip.is-ok,
+.en-shadow-word.is-ok {
+  color: #c27407;
+}
+.en-shadow-total.is-bad,
+.en-shadow-chip.is-bad,
+.en-shadow-word.is-bad {
+  color: #c62828;
+}
+.en-shadow-legend {
+  margin: 4px 0 0;
+  color: #6b7a90;
+  font-size: 0.8rem;
+}
 .en-cloze-prompt {
   margin: 0 0 8px;
   font-size: 1.05rem;
