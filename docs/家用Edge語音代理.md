@@ -19,6 +19,8 @@ Cursor 關掉時若跳出 8876／8877「Start HTTP server」：那是開發預�
 
 3. 平板／手機開 https://wilsonliu0223.github.io/kid-quiz/ ，Ctrl+Shift+R 後點朗讀。
 
+跟讀錄音評分也走這台：`py -3 -m pip install faster-whisper`（Whisper base.en，首次自動下載約 140MB）。沒裝就只能錄音不能評分。
+
 ## 原理
 
 - 本機 `127.0.0.1:8765` 合成 mp3

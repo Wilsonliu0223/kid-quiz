@@ -3,7 +3,7 @@
  * Apps Script 未設定 Azure 金鑰時只錄音回放，不評分。
  */
 import { CONFIG } from "./config.site.js?v=config-v46.0";
-import { speakEnglish, stopSpeaking } from "./english.js?v=en-speak-v42";
+import { speakEnglish, stopSpeaking, transcribeAtHome } from "./english.js?v=en-speak-v43";
 import { isEnSpeechInputSupported, startEnSpeechInput } from "./en-speech-input.js?v=46.91";
 
 /** Azure 單次評分上限 30 秒 */
@@ -237,6 +237,19 @@ async function scoreTake(at) {
   const sent = sentences[at];
   if (!take || !sent) return;
   const doneText = "已錄好，可以按「聽我的」或「對照」";
+  setStatus("評分中…");
+  const home = await transcribeAtHome(take.blob);
+  if (home.ok) {
+    if (at !== index) return;
+    if (!home.text) {
+      setStatus("聽不太到這句，靠近手機大聲一點再錄");
+      return;
+    }
+    says.set(at, matchSpoken(sent.en, home.text));
+    setStatus("");
+    renderScore();
+    return;
+  }
   if (azureOff) {
     setStatus(doneText);
     return;
@@ -333,7 +346,7 @@ function startSay() {
             : error === "network"
               ? "語音辨識要連網路，網路不穩，再試一次"
               : error === "service-not-allowed" || error === "language-not-supported"
-                ? `手機的語音辨識服務不能用（${error}）。Android 請確認 Google App 已啟用並更新`
+                ? `這支手機不能用「念念看」（${error}）。請改按「⏺ 錄音」，錄完會自動評分`
                 : `沒聽到字（${error || (started ? "無結果" : "沒啟動")}）。按下去後馬上念，靠近手機大聲一點`
         );
         return;
@@ -395,16 +408,19 @@ function ordinalWord(w) {
   return `${w}th`;
 }
 
-/** 辨識常把 thirteenth 寫成 13th、ninety-six 寫成 96，統一成小寫英文字 */
+/** thirteenth → thirteen：辨識常把序數寫成 13 */
+const ORDINAL_TO_CARDINAL = new Map(
+  [...SMALL.slice(1), ...TENS.slice(2)].map((w) => [ordinalWord(w), w])
+);
+
+/** 辨識常把 thirteenth 寫成 13th、ninety-six 寫成 96，統一成小寫英文基數字 */
 function wordParts(word) {
   const w = String(word).toLowerCase().replace(/[’']/g, "");
   const num = w.match(/^(\d+)(st|nd|rd|th)?$/);
-  if (num) {
-    const parts = numberWords(Number(num[1])).filter((p) => p !== "and");
-    if (num[2]) parts[parts.length - 1] = ordinalWord(parts[parts.length - 1]);
-    return parts;
-  }
-  return w.split("-").filter(Boolean);
+  const parts = num
+    ? numberWords(Number(num[1])).filter((p) => p !== "and")
+    : w.split("-").filter(Boolean);
+  return parts.map((p) => ORDINAL_TO_CARDINAL.get(p) || p);
 }
 
 function tokensOf(text) {
@@ -541,7 +557,7 @@ function renderSentence() {
   const next = $("#btn-en-shadow-next");
   if (prev) prev.disabled = index <= 0;
   if (next) next.disabled = index >= sentences.length - 1;
-  setStatus(takes.has(index) || says.has(index) ? "" : "先聽標準音，再按「念念看」評分，或按錄音聽自己");
+  setStatus(takes.has(index) || says.has(index) ? "" : "先聽標準音，再按「⏺ 錄音」念一次，錄完會自動評分");
   syncTakeButtons();
   syncSayButton();
   renderScore();

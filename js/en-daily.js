@@ -23,7 +23,7 @@ import {
   getEnAccent,
   getZhAccent,
   preferredTtsVoice,
-} from "./english.js?v=en-speak-v42";
+} from "./english.js?v=en-speak-v43";
 import { toTraditional } from "./zh-trad.js?v=zh-trad-v1";
 import {
   analyzeEnglishMorph,
@@ -37,7 +37,7 @@ import {
 } from "./en-morph.js?v=en-morph-v9";
 import { getSelectedChild } from "./store.js";
 import { logQuizResult } from "./score-log.js?v=score-log-v2";
-import { initShadow, openShadow, resetShadow } from "./en-shadow.js?v=en-shadow-v4";
+import { initShadow, openShadow, resetShadow } from "./en-shadow.js?v=en-shadow-v5";
 
 /** @type {{ showView: Function, showWarn?: Function, showOk?: Function, openEnSetup?: Function } | null} */
 let deps = null;

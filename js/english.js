@@ -1341,6 +1341,34 @@ function clearHomeTtsCache() {
   }
 }
 
+/**
+ * 錄音檔送家用電腦 Whisper 轉文字（跟讀評分；不靠手機語音辨識）
+ * @returns {Promise<{ ok: boolean, text?: string, error?: string }>}
+ */
+export async function transcribeAtHome(blob) {
+  const speechUrl = await edgeTtsEndpoint();
+  if (!speechUrl) return { ok: false, error: "offline" };
+  const url = speechUrl.replace(/\/v1\/audio\/speech\/?$/, "/v1/audio/transcriptions");
+  try {
+    const res = await fetchWithTimeout(
+      url,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": blob.type || "application/octet-stream",
+          "X-Kid-Quiz-Tts": String(CONFIG.EDGE_TTS_TOKEN || "kq-home-tts").trim(),
+        },
+        body: blob,
+      },
+      30000
+    );
+    const data = await res.json().catch(() => null);
+    return data && typeof data === "object" ? data : { ok: false, error: `http ${res.status}` };
+  } catch (e) {
+    return { ok: false, error: e?.name === "AbortError" ? "timeout" : "offline" };
+  }
+}
+
 async function postEdgeSpeech(endpoint, text, voice, ttsToken) {
   const headers = { "Content-Type": "application/json" };
   if (ttsToken) headers["X-Kid-Quiz-Tts"] = ttsToken;

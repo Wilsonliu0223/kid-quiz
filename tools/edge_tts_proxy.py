@@ -16,10 +16,22 @@ try:
 except ImportError as exc:
     raise SystemExit("請先安裝：py -3 -m pip install edge-tts") from exc
 
+try:
+    import io
+
+    import av
+    import numpy as np
+    from faster_whisper import WhisperModel
+except ImportError:
+    WhisperModel = None  # 跟讀評分停用；安裝：py -3 -m pip install faster-whisper
+
 HOST = os.environ.get("KID_QUIZ_TTS_HOST", "127.0.0.1")
 PORT = int(os.environ.get("KID_QUIZ_TTS_PORT", "8765"))
 TOKEN = os.environ.get("KID_QUIZ_TTS_TOKEN", "kq-home-tts")
 MAX_CHARS = 280
+STT_MODEL = os.environ.get("KID_QUIZ_STT_MODEL", "base.en")
+STT_MAX_BYTES = 3_000_000
+STT_MAX_SEC = 30
 RATE_WINDOW_SEC = 60
 RATE_MAX = 120
 
@@ -127,6 +139,41 @@ def synth_mp3(text: str, voice: str) -> bytes:
         raise last_exc
 
 
+_stt_lock = threading.Lock()
+_stt_model = None
+
+
+def _get_stt_model():
+    global _stt_model
+    with _stt_lock:
+        if _stt_model is None:
+            _stt_model = WhisperModel(STT_MODEL, device="cpu", compute_type="int8")
+        return _stt_model
+
+
+def _decode_16k_mono(data: bytes):
+    resampler = av.AudioResampler(format="s16", layout="mono", rate=16000)
+    pcm = []
+    with av.open(io.BytesIO(data)) as container:
+        for frame in container.decode(audio=0):
+            for out in resampler.resample(frame):
+                pcm.append(out.to_ndarray().reshape(-1))
+    if not pcm:
+        return np.zeros(0, dtype=np.float32)
+    audio = np.concatenate(pcm)[: 16000 * STT_MAX_SEC]
+    return audio.astype(np.float32) / 32768
+
+
+def transcribe(data: bytes) -> str:
+    audio = _decode_16k_mono(data)
+    if audio.size < 16000 * 0.3:
+        return ""
+    model = _get_stt_model()
+    with _stt_lock:
+        segments, _ = model.transcribe(audio, language="en", beam_size=1)
+        return " ".join(s.text.strip() for s in segments).strip()
+
+
 class TtsHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -157,7 +204,7 @@ class TtsHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:  # noqa: N802
         path = self.path.split("?", 1)[0]
-        if path != "/v1/audio/speech":
+        if path not in {"/v1/audio/speech", "/v1/audio/transcriptions"}:
             self._json(404, {"ok": False, "error": "not found"})
             return
         origin = self.headers.get("Origin", "")
@@ -170,6 +217,9 @@ class TtsHandler(BaseHTTPRequestHandler):
         ip = _client_ip(self)
         if not _rate_ok(ip):
             self._json(429, {"ok": False, "error": "rate"})
+            return
+        if path == "/v1/audio/transcriptions":
+            self._transcribe()
             return
         length = int(self.headers.get("Content-Length") or "0")
         if length <= 0 or length > 20000:
@@ -197,10 +247,30 @@ class TtsHandler(BaseHTTPRequestHandler):
             return
         self._send(200, audio, "audio/mpeg")
 
+    def _transcribe(self) -> None:
+        """POST 原始錄音檔（webm／mp4／wav），回 {ok, text}"""
+        if WhisperModel is None:
+            self._json(501, {"ok": False, "error": "stt not installed"})
+            return
+        length = int(self.headers.get("Content-Length") or "0")
+        if length <= 0 or length > STT_MAX_BYTES:
+            self._json(400, {"ok": False, "error": "bad body"})
+            return
+        data = self.rfile.read(length)
+        try:
+            text = transcribe(data)
+        except Exception as exc:
+            self.log_message("stt failed: %s", exc)
+            self._json(502, {"ok": False, "error": "stt"})
+            return
+        self._json(200, {"ok": True, "text": text})
+
 
 def serve_forever() -> None:
     server = ThreadingHTTPServer((HOST, PORT), TtsHandler)
     server.allow_reuse_address = True
+    if WhisperModel is not None:
+        threading.Thread(target=_get_stt_model, daemon=True).start()
     print(f"[tts] listening http://{HOST}:{PORT}", flush=True)
     server.serve_forever()
 

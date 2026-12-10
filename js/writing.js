@@ -7,7 +7,7 @@ import {
   speakEnglish,
   stopSpeaking,
   unlockSpeechFromGesture,
-} from "./english.js?v=en-speak-v42";
+} from "./english.js?v=en-speak-v43";
 import {
   escapeHtml,
   hideLookupCard,
