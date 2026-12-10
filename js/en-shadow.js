@@ -355,7 +355,8 @@ function renderSay(box, say) {
         `<button type="button" class="en-shadow-word ${w.ok ? "is-good" : "is-miss"}" data-shadow-word="${escapeHtml(w.w)}">${escapeHtml(w.w)}</button>`
     )
     .join(" ");
-  box.innerHTML = `<p class="en-shadow-total ${scoreClass(pct)}">念到 ${say.matched} / ${say.total} 個字</p>
+  box.innerHTML = `<p class="en-shadow-total ${scoreClass(pct)}">${pct} 分</p>
+<p class="en-shadow-legend">念到 ${say.matched} / ${say.total} 個字</p>
 <p class="en-shadow-words">${words}</p>
 <p class="en-shadow-legend">聽到：${escapeHtml(say.heard || "（沒聽到）")}</p>
 <p class="en-shadow-legend">綠：有念到　灰：沒聽到，點字可聽標準音再試</p>`;
