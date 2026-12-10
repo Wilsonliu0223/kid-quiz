@@ -4,7 +4,7 @@
  */
 import { CONFIG } from "./config.site.js?v=config-v46.0";
 import { speakEnglish, stopSpeaking } from "./english.js?v=en-speak-v42";
-import { isEnSpeechInputSupported, startEnSpeechInput } from "./en-speech-input.js?v=46.90";
+import { isEnSpeechInputSupported, startEnSpeechInput } from "./en-speech-input.js?v=46.91";
 
 /** Azure 單次評分上限 30 秒 */
 const MAX_REC_MS = 25000;
@@ -308,8 +308,13 @@ function startSay() {
   stopMine();
   const at = index;
   let heardAny = false;
+  let started = false;
   const session = startEnSpeechInput({
     lang: "en-US",
+    continuous: false,
+    onStart: () => {
+      started = true;
+    },
     onPartial: (t) => {
       heardAny = true;
       clearTimeout(sayWatchdog);
@@ -327,7 +332,9 @@ function startSay() {
             ? "麥克風沒有允許。請到網址左邊的設定允許麥克風"
             : error === "network"
               ? "語音辨識要連網路，網路不穩，再試一次"
-              : "沒聽到聲音。按下去後馬上念，靠近手機大聲一點"
+              : error === "service-not-allowed" || error === "language-not-supported"
+                ? `手機的語音辨識服務不能用（${error}）。Android 請確認 Google App 已啟用並更新`
+                : `沒聽到字（${error || (started ? "無結果" : "沒啟動")}）。按下去後馬上念，靠近手機大聲一點`
         );
         return;
       }
@@ -347,7 +354,11 @@ function startSay() {
   sayWatchdog = window.setTimeout(() => {
     if (saySession !== session || heardAny) return;
     stopSay();
-    setStatus("沒有反應。iPhone 請重新整理頁面後先按「念念看」再試");
+    setStatus(
+      started
+        ? "辨識有開但沒聽到字。Android 請確認 Google App 已啟用；iPhone 請重新整理後再試"
+        : "語音辨識沒啟動。請重新整理頁面再試；Android 請確認 Google App 已啟用"
+    );
   }, 9000);
 }
 
