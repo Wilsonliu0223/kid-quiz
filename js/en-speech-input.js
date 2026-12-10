@@ -10,9 +10,36 @@ export function isEnSpeechInputSupported() {
   return Boolean(getRecognitionCtor());
 }
 
+function clean(text) {
+  return String(text || "").replace(/\s+/g, " ").trim();
+}
+
+/** Android Chrome 連續模式每段結果常含前面全文，接起來會重複 */
+function joinPieces(pieces) {
+  const out = [];
+  for (const raw of pieces) {
+    const piece = clean(raw);
+    if (!piece) continue;
+    const prev = out.at(-1);
+    const lower = piece.toLowerCase();
+    if (prev && lower.startsWith(prev.toLowerCase())) {
+      out[out.length - 1] = piece;
+    } else if (prev && prev.toLowerCase().startsWith(lower)) {
+      continue;
+    } else {
+      out.push(piece);
+    }
+  }
+  return out.join(" ");
+}
+
 /**
- * @param {{ lang?: string, onPartial?: (text: string) => void }} [opts]
- * @returns {{ stop: () => Promise<string>, abort: () => void } | null}
+ * @param {{
+ *   lang?: string,
+ *   onPartial?: (text: string) => void,
+ *   onEnd?: (result: { text: string, error: string }) => void,
+ * }} [opts]
+ * @returns {{ stop: () => Promise<{ text: string, error: string }>, abort: () => void } | null}
  */
 export function startEnSpeechInput(opts = {}) {
   const Ctor = getRecognitionCtor();
@@ -21,43 +48,44 @@ export function startEnSpeechInput(opts = {}) {
   const recognition = new Ctor();
   recognition.lang = opts.lang || "en-US";
   recognition.interimResults = true;
-  // 句子較長：連續聽，由使用者再點一次結束
   recognition.continuous = true;
   recognition.maxAlternatives = 1;
 
-  let finalText = "";
-  let lastPartial = "";
+  let finals = "";
+  let latest = "";
+  let error = "";
   let settled = false;
-
-  const finishWith = (text) => {
-    if (settled) return;
-    settled = true;
-    resolveDone(String(text || "").replace(/\s+/g, " ").trim());
-  };
-
-  let resolveDone = /** @type {(v: string) => void} */ (() => {});
+  let resolveDone = /** @type {(v: { text: string, error: string }) => void} */ (() => {});
   const done = new Promise((resolve) => {
     resolveDone = resolve;
   });
 
+  const finish = () => {
+    if (settled) return;
+    settled = true;
+    const result = { text: clean(finals || latest), error: finals || latest ? "" : error };
+    resolveDone(result);
+    opts.onEnd?.(result);
+  };
+
   recognition.onresult = (event) => {
+    const finalPieces = [];
     let interim = "";
-    for (let i = event.resultIndex; i < event.results.length; i++) {
+    for (let i = 0; i < event.results.length; i++) {
       const piece = event.results[i][0]?.transcript || "";
-      if (event.results[i].isFinal) finalText += `${piece} `;
+      if (event.results[i].isFinal) finalPieces.push(piece);
       else interim += piece;
     }
-    lastPartial = `${finalText}${interim}`.replace(/\s+/g, " ").trim();
-    opts.onPartial?.(lastPartial);
+    finals = joinPieces(finalPieces);
+    latest = joinPieces([finals, interim]);
+    opts.onPartial?.(latest);
   };
 
-  recognition.onerror = () => {
-    finishWith(finalText.trim() || lastPartial);
+  recognition.onerror = (event) => {
+    error = event?.error || "error";
   };
 
-  recognition.onend = () => {
-    finishWith(finalText.trim() || lastPartial);
-  };
+  recognition.onend = finish;
 
   try {
     recognition.start();
@@ -70,25 +98,22 @@ export function startEnSpeechInput(opts = {}) {
       try {
         recognition.stop();
       } catch (_) {}
-      const text = await Promise.race([
-        done,
-        new Promise((resolve) => {
-          setTimeout(() => {
-            try {
-              recognition.abort();
-            } catch (_) {}
-            resolve(finalText.trim() || lastPartial);
-          }, 1800);
-        }),
-      ]);
-      settled = true;
-      return String(text || "").replace(/\s+/g, " ").trim();
+      const timeout = new Promise((resolve) => {
+        setTimeout(() => {
+          try {
+            recognition.abort();
+          } catch (_) {}
+          finish();
+        }, 1800);
+      });
+      await Promise.race([done, timeout]);
+      return done;
     },
     abort: () => {
+      settled = true;
       try {
         recognition.abort();
       } catch (_) {}
-      finishWith(finalText.trim() || lastPartial);
     },
   };
 }

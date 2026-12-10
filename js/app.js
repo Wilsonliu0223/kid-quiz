@@ -9,7 +9,7 @@ import {
   formatEnExamTitle,
   dedupeEnExamLessons,
 } from "./exam-books.js";
-import { CONFIG } from "./config.site.js?v=config-v45.98";
+import { CONFIG } from "./config.site.js?v=config-v45.99";
 import {
   loadZhItems,
   loadEnItems,
@@ -20,13 +20,14 @@ import { resolveEnVocabImage } from "./en-vocab-images.js?v=46.88";
 import {
   isEnSpeechInputSupported,
   startEnSpeechInput,
-} from "./en-speech-input.js?v=46.88";
+} from "./en-speech-input.js?v=46.90";
 import {
   englishAnswersMatch,
   speakEnglish,
   primeSpeech,
   unlockSpeechFromGesture,
   prefetchEnglishAudio,
+  stopSpeaking,
 } from "./english.js?v=en-speak-v42";
 import { createHandwritingCanvas } from "./canvas-handwriting.js";
 import {
@@ -1332,6 +1333,8 @@ function renderEnVocabImage(q) {
 function syncEnSpeechButton(q) {
   const btn = $("#btn-en-speech");
   if (!btn) return;
+  enSpeechSession?.abort();
+  enSpeechSession = null;
   const show = isEnSentenceItem(q) && isEnSpeechInputSupported();
   btn.hidden = !show;
   btn.classList.remove("is-listening");
@@ -1950,8 +1953,34 @@ function submitEnAnswer() {
   showEnWrongAnswer(q, typed.trim());
 }
 
-/** @type {{ stop: () => Promise<string>, abort: () => void } | null} */
+/** @type {{ stop: () => Promise<{ text: string, error: string }>, abort: () => void } | null} */
 let enSpeechSession = null;
+
+const EN_SPEECH_ERROR_TEXT = {
+  "not-allowed": "麥克風沒有允許。請到網址左邊的設定允許麥克風，或改打字",
+  "service-not-allowed": "這個瀏覽器不能用語音，請用 Chrome 或 Safari 開，或改打字",
+  "audio-capture": "找不到麥克風，或被其他 App 占用，請改打字",
+  network: "語音辨識要連網路，網路不穩，請再試一次或改打字",
+  "no-speech": "沒聽到聲音。點一下後馬上說，靠近手機大聲一點",
+};
+
+function applyEnSpeechResult({ text, error }) {
+  resetEnSpeechButtonUi();
+  const input = $("#en-answer-input");
+  if (text && input) {
+    // 講完只填入輸入欄，讓孩子確認／改字後再按送出
+    input.value = text;
+    input.focus();
+    try {
+      input.setSelectionRange(input.value.length, input.value.length);
+    } catch (_) {}
+    const hint = $("#en-quiz-hint");
+    if (hint) hint.textContent = "聽到的字已填入，對了按送出，不對可以改字或再說一次";
+    return;
+  }
+  const msg = EN_SPEECH_ERROR_TEXT[error] || "沒聽清楚。點一下後說完整句，說完停一下會自動填入";
+  showFeedback("warn", msg, [{ label: "好的", primary: true, onClick: () => {} }]);
+}
 
 function resetEnSpeechButtonUi() {
   const btn = $("#btn-en-speech");
@@ -1975,28 +2004,15 @@ async function endEnSpeechCapture() {
     btn.textContent = "辨識中…";
     btn.disabled = true;
   }
-  let text = "";
+  let result = { text: "", error: "" };
   try {
-    text = await session.stop();
+    result = await session.stop();
   } catch (_) {
     try {
       session.abort();
     } catch (__) {}
   }
-  resetEnSpeechButtonUi();
-  const input = $("#en-answer-input");
-  if (text && input) {
-    // 講完只填入輸入欄，讓孩子確認／改字後再按送出
-    input.value = text;
-    input.focus();
-    try {
-      input.setSelectionRange(input.value.length, input.value.length);
-    } catch (_) {}
-  } else if (!text) {
-    showFeedback("warn", "沒聽清楚，請再點一次說話或改打字", [
-      { label: "好的", primary: true, onClick: () => {} },
-    ]);
-  }
+  applyEnSpeechResult(result);
 }
 
 function bindEnSpeechButton() {
@@ -2016,15 +2032,23 @@ function bindEnSpeechButton() {
       return;
     }
 
-    unlockSpeechFromGesture();
+    // 題目語音還在播會跟麥克風搶聲音
+    stopSpeaking();
     const input = $("#en-answer-input");
     if (input) input.value = "";
-    enSpeechSession = startEnSpeechInput({
+    const session = startEnSpeechInput({
       lang: "en-US",
       onPartial: (t) => {
         if (input) input.value = t;
       },
+      onEnd: (result) => {
+        // 停頓後瀏覽器自己結束；使用者按停止時由 endEnSpeechCapture 處理
+        if (enSpeechSession !== session) return;
+        enSpeechSession = null;
+        applyEnSpeechResult(result);
+      },
     });
+    enSpeechSession = session;
     if (!enSpeechSession) {
       showFeedback("warn", "這個瀏覽器不支援語音作答，請改打字", [
         { label: "好的", primary: true, onClick: () => {} },
@@ -2032,7 +2056,7 @@ function bindEnSpeechButton() {
       return;
     }
     btn.classList.add("is-listening");
-    btn.textContent = "🎙 再說完點一下填入";
+    btn.textContent = "🎙 正在聽，說完停一下會自動填入";
   });
 }
 
