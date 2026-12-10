@@ -33,7 +33,7 @@
       })();
     </script>
     <link rel="manifest" href="manifest.json" />
-    <link rel="stylesheet" href="css/app.css?v=app-v46.91" />
+    <link rel="stylesheet" href="css/app.css?v=app-v46.92" />
     <link rel="stylesheet" href="css/anqi.css?v=anqi-v20" />
     <script type="importmap">
       {
@@ -958,9 +958,10 @@
             </div>
             <p class="en-shadow-sent" id="en-shadow-sent"></p>
             <p class="en-shadow-zh" id="en-shadow-zh" hidden></p>
+            <button type="button" class="btn btn-primary btn-primary-en btn-block btn-en-shadow-rec btn-en-shadow-say" id="btn-en-shadow-say">🎤 念念看（評分）</button>
             <div class="en-shadow-btns">
               <button type="button" class="btn btn-secondary" id="btn-en-shadow-model">🔊 聽標準音</button>
-              <button type="button" class="btn btn-primary btn-primary-en btn-en-shadow-rec" id="btn-en-shadow-rec">⏺ 錄音</button>
+              <button type="button" class="btn btn-secondary btn-en-shadow-rec" id="btn-en-shadow-rec">⏺ 錄音</button>
               <button type="button" class="btn btn-secondary" id="btn-en-shadow-mine" disabled>▶ 聽我的</button>
               <button type="button" class="btn btn-secondary" id="btn-en-shadow-both" disabled>🔁 對照</button>
             </div>
@@ -3527,7 +3528,7 @@
         el.hidden = false;
         el.textContent = msg;
       };
-      import("./js/app.js?v=app-v46.91").catch((e) => {
+      import("./js/app.js?v=app-v46.92").catch((e) => {
         console.error(e);
         showLoadError(
           `程式載入失敗：${e.message || e}。請關閉分頁重開；若仍無效請到瀏覽器設定清除此網站快取。`,
