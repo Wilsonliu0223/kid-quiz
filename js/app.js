@@ -20,7 +20,7 @@ import { resolveEnVocabImage } from "./en-vocab-images.js?v=46.88";
 import {
   isEnSpeechInputSupported,
   startEnSpeechInput,
-} from "./en-speech-input.js?v=46.91";
+} from "./en-speech-input.js?v=46.92";
 import {
   englishAnswersMatch,
   speakEnglish,
@@ -118,7 +118,7 @@ import { initNumMemory, openNumMemory } from "./num-memory.js?v=num-mem-v1";
 import { initVision, openVision } from "./vision.js?v=vision-v30";
 import { initSudoku, openSudokuHome } from "./sudoku.js?v=sudoku-v12";
 import { initGifted } from "./gifted.js?v=gifted-v21";
-import { initEnDaily, openEnHub, onEnViewChange } from "./en-daily.js?v=en-daily-v99";
+import { initEnDaily, openEnHub, onEnViewChange } from "./en-daily.js?v=en-daily-v100";
 import { initFlipEn } from "./flip-en.js?v=en-flip-v7";
 import {
   addMistake,

@@ -1,10 +1,9 @@
 /**
- * 每日時事逐句跟讀：聽標準音 → 錄音 → 聽自己／對照 → Azure 發音評分（經 Apps Script）
- * Apps Script 未設定 Azure 金鑰時只錄音回放，不評分。
+ * 每日時事逐句跟讀：聽標準音 → 錄音評分（家用電腦 Whisper 逐字比對）→ 聽自己／對照
+ * 家用電腦沒開時改試 Azure（經 Apps Script）；都沒有就只錄音回放。
  */
 import { CONFIG } from "./config.site.js?v=config-v46.0";
 import { speakEnglish, stopSpeaking, transcribeAtHome } from "./english.js?v=en-speak-v43";
-import { isEnSpeechInputSupported, startEnSpeechInput } from "./en-speech-input.js?v=46.91";
 
 /** Azure 單次評分上限 30 秒 */
 const MAX_REC_MS = 25000;
@@ -14,11 +13,8 @@ let sentences = [];
 let index = 0;
 /** @type {Map<number, { blob: Blob, url: string, result?: any }>} */
 const takes = new Map();
-/** 瀏覽器語音辨識評分結果（免開通）；手機上不能和錄音同時開麥克風 */
+/** 錄音轉文字後的逐字比對結果 */
 const says = new Map();
-/** @type {{ stop: () => Promise<any>, abort: () => void } | null} */
-let saySession = null;
-let sayWatchdog = 0;
 /** Apps Script 沒設定 Azure 時不再送錄音 */
 let azureOff = false;
 /** @type {{ getSentences: () => { en: string, zh: string }[], beforeAudio?: () => void } | null} */
@@ -85,7 +81,6 @@ async function startRecording() {
     return;
   }
   deps?.beforeAudio?.();
-  stopSay();
   stopSpeaking();
   stopMine();
   try {
@@ -117,15 +112,17 @@ async function startRecording() {
     const old = takes.get(at);
     if (old) URL.revokeObjectURL(old.url);
     takes.set(at, { blob, url: URL.createObjectURL(blob) });
+    says.delete(at);
     if (at === index) {
       syncTakeButtons();
+      renderScore();
       void scoreTake(at);
     }
   };
   rec.start();
   recTimer = window.setTimeout(() => stopRecording(), MAX_REC_MS);
   syncRecButton();
-  setStatus("錄音中…念完按「停止」");
+  setStatus("請念這一句，念完按「⏹ 念完了」");
 }
 
 function stopRecording() {
@@ -139,7 +136,7 @@ function syncRecButton() {
   if (!btn) return;
   const on = isRecording();
   btn.classList.toggle("is-recording", on);
-  btn.textContent = on ? "⏹ 停止" : takes.has(index) ? "⏺ 重錄" : "⏺ 錄音";
+  btn.textContent = on ? "⏹ 念完了" : takes.has(index) ? "🎤 再評一次" : "🎤 評分";
 }
 
 function syncTakeButtons() {
@@ -250,8 +247,12 @@ async function scoreTake(at) {
     renderScore();
     return;
   }
+  const failText =
+    home.error === "offline" || home.error === "timeout"
+      ? "家裡電腦沒開，暫時不能評分；可按「聽我的」聽自己"
+      : doneText;
   if (azureOff) {
-    setStatus(doneText);
+    setStatus(failText);
     return;
   }
   setStatus("處理中…");
@@ -267,119 +268,8 @@ async function scoreTake(at) {
   if (at !== index) return;
   renderScore();
   if (!result.ok) {
-    setStatus(result.error === "no_speech" ? "聽不太到這句，靠近手機大聲一點再錄" : doneText);
+    setStatus(result.error === "no_speech" ? "聽不太到這句，靠近手機大聲一點再錄" : failText);
   }
-}
-
-function stopSay() {
-  clearTimeout(sayWatchdog);
-  const s = saySession;
-  saySession = null;
-  s?.abort();
-  syncSayButton();
-}
-
-function syncSayButton() {
-  const btn = $("#btn-en-shadow-say");
-  if (!btn) return;
-  btn.hidden = !isEnSpeechInputSupported();
-  btn.classList.toggle("is-recording", Boolean(saySession));
-  btn.textContent = saySession ? "⏹ 念完了" : "🎤 念念看（評分）";
-}
-
-/** LINE／FB 等 App 內建瀏覽器有辨識物件，但收不到聲音 */
-function inAppBrowser() {
-  const ua = navigator.userAgent || "";
-  if (/\bLine\//i.test(ua)) return "line";
-  if (/FBAN|FBAV|Instagram|; wv\)/i.test(ua)) return "other";
-  return "";
-}
-
-function showInAppHint(kind) {
-  const el = $("#en-shadow-status");
-  if (!el) return;
-  if (kind !== "line") {
-    setStatus("App 內建瀏覽器不能語音評分。請按右上角「⋯」選「用瀏覽器開啟」，改用 Chrome 或 Safari");
-    return;
-  }
-  const url = new URL(location.href);
-  url.searchParams.set("openExternalBrowser", "1");
-  el.innerHTML = `LINE 內建瀏覽器收不到聲音，請改用 Chrome：<a href="${escapeHtml(url.href)}">👉 用 Chrome 開啟</a>`;
-}
-
-function startSay() {
-  const sent = sentences[index];
-  if (!sent) return;
-  const inApp = inAppBrowser();
-  if (inApp) {
-    showInAppHint(inApp);
-    return;
-  }
-  if (isRecording()) stopRecording();
-  deps?.beforeAudio?.();
-  stopSpeaking();
-  stopMine();
-  const at = index;
-  let heardAny = false;
-  let started = false;
-  const session = startEnSpeechInput({
-    lang: "en-US",
-    continuous: false,
-    onStart: () => {
-      started = true;
-    },
-    onPartial: (t) => {
-      heardAny = true;
-      clearTimeout(sayWatchdog);
-      if (at === index) setStatus(`聽到：${t}`);
-    },
-    onEnd: ({ text, error }) => {
-      if (saySession !== session) return;
-      saySession = null;
-      clearTimeout(sayWatchdog);
-      syncSayButton();
-      if (at !== index) return;
-      if (!text) {
-        setStatus(
-          error === "not-allowed"
-            ? "麥克風沒有允許。請到網址左邊的設定允許麥克風"
-            : error === "network"
-              ? "語音辨識要連網路，網路不穩，再試一次"
-              : error === "service-not-allowed" || error === "language-not-supported"
-                ? `這支手機不能用「念念看」（${error}）。請改按「⏺ 錄音」，錄完會自動評分`
-                : `沒聽到字（${error || (started ? "無結果" : "沒啟動")}）。按下去後馬上念，靠近手機大聲一點`
-        );
-        return;
-      }
-      says.set(at, matchSpoken(sent.en, text));
-      setStatus("");
-      renderScore();
-    },
-  });
-  if (!session) {
-    setStatus("這個瀏覽器不能用語音評分，請用 Chrome 或 Safari 開");
-    return;
-  }
-  saySession = session;
-  syncSayButton();
-  setStatus("請念這一句，念完停一下會自動評分");
-  // iPhone 播過聲音後辨識偶爾卡住，不回結果也不結束
-  sayWatchdog = window.setTimeout(() => {
-    if (saySession !== session || heardAny) return;
-    stopSay();
-    setStatus(
-      started
-        ? "辨識有開但沒聽到字。Android 請確認 Google App 已啟用；iPhone 請重新整理後再試"
-        : "語音辨識沒啟動。請重新整理頁面再試；Android 請確認 Google App 已啟用"
-    );
-  }, 9000);
-}
-
-async function finishSay() {
-  const s = saySession;
-  if (!s) return;
-  clearTimeout(sayWatchdog);
-  await s.stop();
 }
 
 function scoreClass(n) {
@@ -510,7 +400,6 @@ async function playModel() {
   const sent = sentences[index];
   if (!sent) return;
   if (isRecording()) stopRecording();
-  stopSay();
   deps?.beforeAudio?.();
   stopMine();
   await speakEnglish(sent.en, { fast: true, lang: "en" });
@@ -557,15 +446,13 @@ function renderSentence() {
   const next = $("#btn-en-shadow-next");
   if (prev) prev.disabled = index <= 0;
   if (next) next.disabled = index >= sentences.length - 1;
-  setStatus(takes.has(index) || says.has(index) ? "" : "先聽標準音，再按「⏺ 錄音」念一次，錄完會自動評分");
+  setStatus(takes.has(index) || says.has(index) ? "" : "先聽標準音，再按「🎤 評分」念這一句");
   syncTakeButtons();
-  syncSayButton();
   renderScore();
 }
 
 function go(step) {
   if (isRecording()) stopRecording();
-  stopSay();
   stopMine();
   index = Math.max(0, Math.min(sentences.length - 1, index + step));
   renderSentence();
@@ -574,7 +461,6 @@ function go(step) {
 /** 換文章或換 Level 時清掉錄音 */
 export function resetShadow() {
   if (isRecording()) stopRecording();
-  stopSay();
   releaseMic();
   stopMine();
   for (const t of takes.values()) URL.revokeObjectURL(t.url);
@@ -605,18 +491,13 @@ export function initShadow(d) {
     if (isRecording()) stopRecording();
     else void startRecording();
   });
-  $("#btn-en-shadow-say")?.addEventListener("click", () => {
-    if (saySession) void finishSay();
-    else startSay();
-  });
   $("#btn-en-shadow-mine")?.addEventListener("click", () => void playMine());
   $("#btn-en-shadow-both")?.addEventListener("click", () => void playBoth());
   $("#btn-en-shadow-prev")?.addEventListener("click", () => go(-1));
   $("#btn-en-shadow-next")?.addEventListener("click", () => go(1));
   $("#btn-en-shadow-close")?.addEventListener("click", () => {
     if (isRecording()) stopRecording();
-    stopSay();
-    stopMine();
+      stopMine();
     const card = $("#en-shadow-card");
     if (card) card.hidden = true;
   });

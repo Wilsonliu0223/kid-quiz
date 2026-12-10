@@ -36,8 +36,6 @@ function joinPieces(pieces) {
 /**
  * @param {{
  *   lang?: string,
- *   continuous?: boolean,
- *   onStart?: () => void,
  *   onPartial?: (text: string) => void,
  *   onEnd?: (result: { text: string, error: string }) => void,
  * }} [opts]
@@ -50,7 +48,7 @@ export function startEnSpeechInput(opts = {}) {
   const recognition = new Ctor();
   recognition.lang = opts.lang || "en-US";
   recognition.interimResults = true;
-  recognition.continuous = opts.continuous ?? true;
+  recognition.continuous = true;
   recognition.maxAlternatives = 1;
 
   let finals = "";
@@ -87,7 +85,6 @@ export function startEnSpeechInput(opts = {}) {
     error = event?.error || "error";
   };
 
-  recognition.onstart = () => opts.onStart?.();
   recognition.onend = finish;
 
   try {

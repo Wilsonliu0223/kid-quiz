@@ -9215,11 +9215,9 @@ body.en-gloss-open .en-play-accent-btn {
   gap: 8px;
   margin-top: 8px;
 }
-.btn-en-shadow-say {
+.btn-en-shadow-model,
+.btn-en-shadow-rec {
   margin-top: 8px;
-}
-.btn-en-shadow-say[hidden] {
-  display: none;
 }
 .btn-en-shadow-rec.is-recording {
   color: #fff;
