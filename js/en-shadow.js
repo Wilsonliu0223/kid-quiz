@@ -274,9 +274,34 @@ function syncSayButton() {
   btn.textContent = saySession ? "⏹ 念完了" : "🎤 念念看（評分）";
 }
 
+/** LINE／FB 等 App 內建瀏覽器有辨識物件，但收不到聲音 */
+function inAppBrowser() {
+  const ua = navigator.userAgent || "";
+  if (/\bLine\//i.test(ua)) return "line";
+  if (/FBAN|FBAV|Instagram|; wv\)/i.test(ua)) return "other";
+  return "";
+}
+
+function showInAppHint(kind) {
+  const el = $("#en-shadow-status");
+  if (!el) return;
+  if (kind !== "line") {
+    setStatus("App 內建瀏覽器不能語音評分。請按右上角「⋯」選「用瀏覽器開啟」，改用 Chrome 或 Safari");
+    return;
+  }
+  const url = new URL(location.href);
+  url.searchParams.set("openExternalBrowser", "1");
+  el.innerHTML = `LINE 內建瀏覽器收不到聲音，請改用 Chrome：<a href="${escapeHtml(url.href)}">👉 用 Chrome 開啟</a>`;
+}
+
 function startSay() {
   const sent = sentences[index];
   if (!sent) return;
+  const inApp = inAppBrowser();
+  if (inApp) {
+    showInAppHint(inApp);
+    return;
+  }
   if (isRecording()) stopRecording();
   deps?.beforeAudio?.();
   stopSpeaking();
