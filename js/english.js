@@ -1346,27 +1346,33 @@ function clearHomeTtsCache() {
  * @returns {Promise<{ ok: boolean, text?: string, error?: string }>}
  */
 export async function transcribeAtHome(blob) {
-  const speechUrl = await edgeTtsEndpoint();
-  if (!speechUrl) return { ok: false, error: "offline" };
-  const url = speechUrl.replace(/\/v1\/audio\/speech\/?$/, "/v1/audio/transcriptions");
-  try {
-    const res = await fetchWithTimeout(
-      url,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": blob.type || "application/octet-stream",
-          "X-Kid-Quiz-Tts": String(CONFIG.EDGE_TTS_TOKEN || "kq-home-tts").trim(),
+  // 家用電腦重開後 trycloudflare 網址會換，舊網址連不上就重查一次
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt) clearHomeTtsCache();
+    const speechUrl = attempt ? await discoverHomeTtsProxy() : await edgeTtsEndpoint();
+    if (!speechUrl) return { ok: false, error: "offline" };
+    const url = speechUrl.replace(/\/v1\/audio\/speech\/?$/, "/v1/audio/transcriptions");
+    try {
+      const res = await fetchWithTimeout(
+        url,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": blob.type || "application/octet-stream",
+            "X-Kid-Quiz-Tts": String(CONFIG.EDGE_TTS_TOKEN || "kq-home-tts").trim(),
+          },
+          body: blob,
         },
-        body: blob,
-      },
-      30000
-    );
-    const data = await res.json().catch(() => null);
-    return data && typeof data === "object" ? data : { ok: false, error: `http ${res.status}` };
-  } catch (e) {
-    return { ok: false, error: e?.name === "AbortError" ? "timeout" : "offline" };
+        30000
+      );
+      const data = await res.json().catch(() => null);
+      if (data && typeof data === "object") return data;
+      if (res.status !== 404 && res.status < 500) return { ok: false, error: `http ${res.status}` };
+    } catch (e) {
+      if (e?.name === "AbortError") return { ok: false, error: "timeout" };
+    }
   }
+  return { ok: false, error: "offline" };
 }
 
 async function postEdgeSpeech(endpoint, text, voice, ttsToken) {

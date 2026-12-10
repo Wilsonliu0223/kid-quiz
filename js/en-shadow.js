@@ -3,7 +3,7 @@
  * 家用電腦沒開時改試 Azure（經 Apps Script）；都沒有就只錄音回放。
  */
 import { CONFIG } from "./config.site.js?v=config-v46.0";
-import { speakEnglish, stopSpeaking, transcribeAtHome } from "./english.js?v=en-speak-v43";
+import { speakEnglish, stopSpeaking, transcribeAtHome } from "./english.js?v=en-speak-v44";
 
 /** Azure 單次評分上限 30 秒 */
 const MAX_REC_MS = 25000;

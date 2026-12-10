@@ -28,7 +28,7 @@ import {
   unlockSpeechFromGesture,
   prefetchEnglishAudio,
   stopSpeaking,
-} from "./english.js?v=en-speak-v43";
+} from "./english.js?v=en-speak-v44";
 import { createHandwritingCanvas } from "./canvas-handwriting.js";
 import {
   buildHomophoneChoices,
@@ -73,8 +73,8 @@ import {
 } from "./flip-zh.js";
 import { initFlipIdiom } from "./flip-idiom.js?v=idiom-flip-v5";
 import { initIdiomQuiz } from "./idiom-quiz.js?v=idiom-quiz-v3";
-import { initWriting } from "./writing.js?v=writing-v7";
-import { initEnWriting } from "./en-writing.js?v=en-writing-v15";
+import { initWriting } from "./writing.js?v=writing-v8";
+import { initEnWriting } from "./en-writing.js?v=en-writing-v16";
 import { initLifeObserve } from "./life-observe.js?v=life-observe-v19";
 import {
   initZhPractice,
@@ -118,8 +118,8 @@ import { initNumMemory, openNumMemory } from "./num-memory.js?v=num-mem-v1";
 import { initVision, openVision } from "./vision.js?v=vision-v30";
 import { initSudoku, openSudokuHome } from "./sudoku.js?v=sudoku-v12";
 import { initGifted } from "./gifted.js?v=gifted-v21";
-import { initEnDaily, openEnHub, onEnViewChange } from "./en-daily.js?v=en-daily-v100";
-import { initFlipEn } from "./flip-en.js?v=en-flip-v7";
+import { initEnDaily, openEnHub, onEnViewChange } from "./en-daily.js?v=en-daily-v101";
+import { initFlipEn } from "./flip-en.js?v=en-flip-v8";
 import {
   addMistake,
   removeMistake,
