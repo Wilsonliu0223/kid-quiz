@@ -165,8 +165,16 @@ export function reviewFlipPool() {
   return out;
 }
 
+function isEnVocabItem(item) {
+  const type = String(item?.type || "").trim();
+  // 課本題庫後來加入「句子」；翻牌只要單字配對
+  if (type === "句子") return false;
+  return !type || type === "單字" || type === "生字";
+}
+
 function joyPool(bank, lesson) {
   let rows = (bank || []).filter((i) => {
+    if (!isEnVocabItem(i)) return false;
     const en = String(i.english || "").trim();
     const zh = String(i.chinese || "").trim();
     return en && hasCjk(zh);

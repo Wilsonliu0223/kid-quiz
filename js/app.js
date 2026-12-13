@@ -119,7 +119,7 @@ import { initVision, openVision } from "./vision.js?v=vision-v30";
 import { initSudoku, openSudokuHome } from "./sudoku.js?v=sudoku-v12";
 import { initGifted } from "./gifted.js?v=gifted-v21";
 import { initEnDaily, openEnHub, onEnViewChange } from "./en-daily.js?v=en-daily-v102";
-import { initFlipEn } from "./flip-en.js?v=en-flip-v8";
+import { initFlipEn } from "./flip-en.js?v=en-flip-v9";
 import {
   addMistake,
   removeMistake,
