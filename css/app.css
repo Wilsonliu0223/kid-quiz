@@ -6116,6 +6116,11 @@ button.gomoku-cell:disabled {
   gap: 12px;
 }
 
+/* display:flex 會蓋掉 hidden，面對面進入時才會誤露出「我對電腦」 */
+.gomoku-ai-setup[hidden] {
+  display: none !important;
+}
+
 .gomoku-ai-zone {
   margin-bottom: 0;
 }
