@@ -4,6 +4,7 @@
  * 用法：
  *   node tools/upload-en-articles.mjs articles.json
  *   node tools/upload-en-articles.mjs --skip-grammar articles.json
+ *   node tools/upload-en-articles.mjs --skip-content articles.json
  *   node tools/upload-en-articles.mjs --list --days 7
  *   node tools/upload-en-articles.mjs --list --date 2026-08-26
  *
@@ -99,11 +100,12 @@ async function postJson(url, body) {
 }
 
 function parseArgs(argv) {
-  const args = { list: false, skipGrammar: false, days: 7, date: "", file: "" };
+  const args = { list: false, skipGrammar: false, skipContent: false, days: 7, date: "", file: "" };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--list") args.list = true;
     else if (a === "--skip-grammar") args.skipGrammar = true;
+    else if (a === "--skip-content") args.skipContent = true;
     else if (a === "--days") args.days = Number(argv[++i]) || 7;
     else if (a === "--date") args.date = String(argv[++i] || "");
     else if (!a.startsWith("-")) args.file = a;
@@ -122,6 +124,21 @@ function runGrammarCheck(filePath) {
   if (result.status !== 0) {
     throw new Error(
       "文法查核未過。先改 JSON，或緊急時用 --skip-grammar（不要當常態）。"
+    );
+  }
+}
+
+function runContentCheck(filePath) {
+  const checker = path.join(ROOT, "tools", "check-en-article-content.mjs");
+  const result = spawnSync(process.execPath, [checker, filePath], {
+    cwd: ROOT,
+    encoding: "utf8",
+  });
+  if (result.stdout) process.stdout.write(result.stdout);
+  if (result.stderr) process.stderr.write(result.stderr);
+  if (result.status !== 0) {
+    throw new Error(
+      "內容查核未過。先改 JSON，或緊急時用 --skip-content（不要當常態）。"
     );
   }
 }
@@ -157,6 +174,11 @@ async function main() {
     runGrammarCheck(abs);
   } else {
     console.warn("skip-grammar: 略過文法查核");
+  }
+  if (!args.skipContent) {
+    runContentCheck(abs);
+  } else {
+    console.warn("skip-content: 略過內容查核");
   }
   const raw = JSON.parse(fs.readFileSync(abs, "utf8"));
   const rowsIn = raw.rows || raw;

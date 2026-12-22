@@ -42,8 +42,9 @@
    - 中文跟英文句數對齊，但要寫成孩子會說的話，不要把口號逐字硬譯。安全界線可以留，例如「不是射擊遊戲」。
 6. 產文可寫在 .local/（已 gitignore）。用本機驗證字數／句數後，必須先過文法查核再上傳：
    node tools/check-en-article-grammar.mjs .local/articles-YYYY-MM-DD.json
+   node tools/check-en-article-content.mjs .local/articles-YYYY-MM-DD.json
    node tools/upload-en-articles.mjs .local/articles-YYYY-MM-DD.json
-   上傳腳本會再跑 Harper 全文查核；未過不要 --skip-grammar 硬傳。JSON 需 date、replace:true、rows 十則。若提示尚未安裝引擎：cd tools && npm install。
+   上傳腳本會再跑 Harper 全文查核和內容查核；未過不要 --skip-grammar 或 --skip-content 硬傳。內容查核會擋下：不是 10 篇、字數超出範圍、中英文句數不一致、生字缺少中文或中文用「；」列多個意思、閱讀小測不是 5 題、對話小測不是 3 題或含單字解釋題、Where are they talking?、問誰在說話、L1 台詞問單字意思、重複的字、選題說明句、can still。若印出 topic warning，表示標題或子類型疑似和近 14 天重複，先換成別的題材再上傳。JSON 需 date、replace:true、rows 十則。若提示尚未安裝引擎：cd tools && npm install。
 7. 成功條件：腳本印出 ok:true 且 appended:10。失敗就停，不要亂 invent 沒來源的新聞、不要重試到把舊日資料刪掉。
 8. 不要 git add／commit／push。不要改 js／css／index.html。不要讀或印出 .local/en-article-secrets.env 的內容。
 
