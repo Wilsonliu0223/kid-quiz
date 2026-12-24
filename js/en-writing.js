@@ -2,7 +2,7 @@
  * 英語寫作：L1／L2／L3 定式與短文。
  */
 import { speakEnglish } from "./english.js?v=en-speak-v44";
-import { openEnWordGloss } from "./en-daily.js?v=en-daily-v94";
+import { openEnWordGloss } from "./en-daily.js?v=en-daily-v103";
 import {
   ESSAYS,
   LEVELS,
@@ -403,6 +403,117 @@ function resetTry(placeholder, showLabel) {
   }
   const show = $("#btn-en-writing-try-show");
   if (show) show.textContent = showLabel;
+  const check = $("#en-writing-try-check");
+  if (check) {
+    check.hidden = true;
+    check.innerHTML = "";
+  }
+}
+
+function countEnglishWords(text) {
+  return (String(text || "").match(/[A-Za-z]+(?:'[A-Za-z]+)?/g) || []).length;
+}
+
+function sentenceGoal(hint) {
+  const s = String(hint || "");
+  const range = s.match(/(\d+)\s*到\s*(\d+)\s*句/);
+  if (range) return { min: Number(range[1]), max: Number(range[2]), label: `${range[1]} 到 ${range[2]} 句` };
+  if (/四格各寫一句/.test(s)) return { min: 4, max: 0, label: "4 句" };
+  if (/三步/.test(s)) return { min: 3, max: 0, label: "3 句" };
+  const words = { 一: 1, 兩: 2, 二: 2, 三: 3, 四: 4, 五: 5 };
+  const mentions = [...s.matchAll(/([一兩二三四五]|\d+)\s*句/g)];
+  if (mentions.length) {
+    const n = mentions.reduce((sum, m) => sum + (words[m[1]] || Number(m[1]) || 0), 0);
+    if (n) return { min: n, max: 0, label: `${n} 句` };
+  }
+  return null;
+}
+
+function patternSeen(text, pattern) {
+  if (!pattern) return false;
+  const low = ` ${String(text || "").toLowerCase().replace(/[^a-z' ]+/g, " ")} `;
+  const nameMarks = markersIn(pattern.name);
+  if (nameMarks.length) return nameMarks.every((m) => low.includes(` ${m} `));
+  if (scorePatterns(text, [pattern]).length) return true;
+  const phrases = frameLiterals(pattern);
+  if (phrases.length) return phrases.some((p) => low.includes(` ${p} `));
+  return null;
+}
+
+function checkLine(ok, text) {
+  return `<li class="${ok ? "is-ok" : "is-no"}">${escapeHtml(text)}</li>`;
+}
+
+function runTryCheck() {
+  const input = $("#en-writing-try-input");
+  const check = $("#en-writing-try-check");
+  if (!input || !check) return;
+  const text = String(input.value || "").trim();
+  if (!text) {
+    check.hidden = false;
+    check.innerHTML = checkLine(false, "還沒寫。先寫一段再按檢查。");
+    return;
+  }
+  const sentences = splitEssaySentences(text);
+  const words = countEnglishWords(text);
+  const lines = [];
+  if (currentKind === "joseki") {
+    const j = josekiById(currentId);
+    if (!j) return;
+    const goal = sentenceGoal(j.tryHint);
+    if (goal) {
+      const ok = sentences.length >= goal.min && (!goal.max || sentences.length <= goal.max);
+      lines.push(
+        checkLine(ok, `句數：寫了 ${sentences.length} 句，這張要 ${goal.label}。`)
+      );
+    } else {
+      lines.push(checkLine(sentences.length >= 1, `句數：寫了 ${sentences.length} 句。`));
+    }
+    if (j.role === "骨") {
+      const lv = levelById(j.level);
+      const [lo] = lv.words || [0];
+      if (lo) {
+        lines.push(checkLine(words >= Math.max(20, lo - 10), `字數：寫了 ${words} 詞，這一級目標 ${lv.wordHint}。`));
+      }
+    } else {
+      const used = patternSeen(text, j);
+      if (used == null) {
+        lines.push(checkLine(sentences.length >= 1, "句型：這張先看句子有沒有寫完整。"));
+      } else {
+        lines.push(checkLine(used, used ? `句型：有用到「${j.name}」。` : `句型：還沒看到「${j.name}」。`));
+      }
+    }
+  } else {
+    const e = ESSAYS.find((x) => x.id === currentId);
+    if (!e) return;
+    const lv = levelById(e.level);
+    const [lo, hi] = lv.words || [0, 0];
+    lines.push(checkLine(words >= lo, `字數：寫了 ${words} 詞，這一級目標 ${lo}～${hi} 詞。`));
+    if (e.level === "mid") {
+      lines.push(checkLine(sentences.length >= 8 && sentences.length <= 12, `句數：寫了 ${sentences.length} 句，中級目標 8 到 12 句。`));
+    } else {
+      lines.push(checkLine(sentences.length >= 3, `句數：寫了 ${sentences.length} 句。`));
+    }
+    const patterns = essayPatterns(e).filter((j) => j.role !== "骨");
+    const hit = patterns.filter((j) => patternSeen(text, j) === true).map((j) => j.name);
+    const missing = patterns.filter((j) => patternSeen(text, j) === false).map((j) => j.name);
+    if (!patterns.length) {
+      lines.push(checkLine(true, "句型：這篇沒有另外指定的定式。"));
+    } else if (hit.length) {
+      lines.push(
+        checkLine(
+          true,
+          missing.length
+            ? `句型：有用到 ${hit.join("、")}。這一段還沒看到 ${missing.join("、")}。`
+            : "句型：這篇用到的定式都有出現。"
+        )
+      );
+    } else {
+      lines.push(checkLine(false, `句型：還沒看到 ${missing.join("、") || "這篇的定式"}。`));
+    }
+  }
+  check.hidden = false;
+  check.innerHTML = lines.join("");
 }
 
 function openJoseki(id) {
@@ -532,6 +643,7 @@ function bindEvents() {
   });
   $("#btn-en-writing-speak")?.addEventListener("click", () => speakCurrent());
   $("#btn-en-writing-try-show")?.addEventListener("click", () => toggleModel());
+  $("#btn-en-writing-try-check")?.addEventListener("click", () => runTryCheck());
   $("#view-en-writing-read")?.addEventListener("click", (e) => {
     const btn = e.target instanceof Element ? e.target.closest("[data-en-word]") : null;
     if (!btn) return;

@@ -33,7 +33,7 @@
       })();
     </script>
     <link rel="manifest" href="manifest.json" />
-    <link rel="stylesheet" href="css/app.css?v=app-v46.99" />
+    <link rel="stylesheet" href="css/app.css?v=app-v47.01" />
     <link rel="stylesheet" href="css/anqi.css?v=anqi-v20" />
     <script type="importmap">
       {
@@ -62,7 +62,7 @@
         <header class="app-header">
           <div class="app-title-row">
             <h1 class="app-title" id="home-title">家裡練習</h1>
-            <span class="app-version" id="app-version" aria-label="版本">v40.2</span>
+            <span class="app-version" id="app-version" aria-label="版本">v47.0</span>
           </div>
           <p class="app-subtitle">長按標題可新增／管理使用者</p>
         </header>
@@ -651,6 +651,9 @@
           <button type="button" class="btn btn-secondary btn-block" id="btn-en-hub-dictation">
             聽寫（今日＋還不會的）
           </button>
+          <button type="button" class="btn btn-secondary btn-block" id="btn-en-hub-quiz-miss" hidden>
+            小測錯題
+          </button>
           <p class="en-hub-label">這週</p>
           <button type="button" class="btn btn-secondary btn-block" id="btn-en-hub-review">
             複習字區
@@ -729,13 +732,17 @@
           </section>
           <section class="writing-try">
             <h3>你也寫一段</h3>
-            <p class="writing-try-hint">套定式換主題。沒有打分數。</p>
+            <p class="writing-try-hint">套定式換主題。寫完按檢查，看句型和句數。沒有打分數。</p>
             <textarea
               id="en-writing-try-input"
               class="writing-try-input"
               rows="5"
               placeholder="照上面的句型寫…"
             ></textarea>
+            <button type="button" class="btn btn-primary btn-block btn-primary-en" id="btn-en-writing-try-check">
+              檢查這一段
+            </button>
+            <ul class="writing-try-check" id="en-writing-try-check" hidden></ul>
             <button type="button" class="btn btn-secondary btn-block" id="btn-en-writing-try-show">
               看例句
             </button>
@@ -1001,6 +1008,30 @@
           </div>
           <p class="en-dlg-scene" id="en-daily-dialogue-scene"></p>
           <p class="en-dlg-roles" id="en-daily-dialogue-roles"></p>
+          <p class="label">我來演</p>
+          <div class="lesson-chips" id="en-dlg-role-chips" role="group" aria-label="選擇角色"></div>
+          <button type="button" class="btn btn-secondary btn-block btn-en-shadow-open" id="btn-en-dlg-shadow-open">🎙 跟讀我的台詞</button>
+          <div id="en-dlg-shadow-card" class="en-shadow-card" hidden>
+            <div class="en-shadow-head">
+              <p class="label">角色跟讀</p>
+              <span class="en-shadow-pos" id="en-dlg-shadow-pos"></span>
+              <button type="button" class="btn-text" id="btn-en-dlg-shadow-close">收起</button>
+            </div>
+            <p class="en-shadow-sent" id="en-dlg-shadow-sent"></p>
+            <p class="en-shadow-zh" id="en-dlg-shadow-zh" hidden></p>
+            <button type="button" class="btn btn-secondary btn-block btn-en-shadow-model" id="btn-en-dlg-shadow-model">🔊 聽標準音</button>
+            <button type="button" class="btn btn-primary btn-primary-en btn-block btn-en-shadow-rec" id="btn-en-dlg-shadow-rec">🎤 評分</button>
+            <div class="en-shadow-btns">
+              <button type="button" class="btn btn-secondary" id="btn-en-dlg-shadow-mine" disabled>▶ 聽我的</button>
+              <button type="button" class="btn btn-secondary" id="btn-en-dlg-shadow-both" disabled>🔁 對照</button>
+            </div>
+            <p class="en-shadow-status" id="en-dlg-shadow-status"></p>
+            <div class="en-shadow-score" id="en-dlg-shadow-score" hidden></div>
+            <div class="en-shadow-nav">
+              <button type="button" class="btn btn-secondary" id="btn-en-dlg-shadow-prev">◀ 上一句</button>
+              <button type="button" class="btn btn-secondary" id="btn-en-dlg-shadow-next">下一句 ▶</button>
+            </div>
+          </div>
           <div class="en-daily-article en-dlg-turns" id="en-daily-dialogue-body"></div>
           <div id="en-dlg-cloze" class="en-cloze-card" hidden>
             <p class="label">填空</p>
@@ -1134,6 +1165,8 @@
             🔊 播放發音
           </button>
           <p class="en-daily-dictation-hint" id="en-daily-dictation-hint"></p>
+          <button type="button" class="btn-text btn-block" id="btn-en-daily-dictation-zh" hidden>看中文</button>
+          <p class="en-daily-dictation-zh" id="en-daily-dictation-zh" hidden></p>
           <input
             id="en-daily-dictation-input"
             class="en-answer-input"
@@ -3527,7 +3560,7 @@
         el.hidden = false;
         el.textContent = msg;
       };
-      import("./js/app.js?v=app-v47.00").catch((e) => {
+      import("./js/app.js?v=app-v47.01").catch((e) => {
         console.error(e);
         showLoadError(
           `程式載入失敗：${e.message || e}。請關閉分頁重開；若仍無效請到瀏覽器設定清除此網站快取。`,

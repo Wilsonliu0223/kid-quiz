@@ -2,7 +2,7 @@
  * 每日時事逐句跟讀：聽標準音 → 錄音評分（家用電腦 Whisper 逐字比對）→ 聽自己／對照
  * 家用電腦沒開時改試 Azure（經 Apps Script）；都沒有就只錄音回放。
  */
-import { CONFIG } from "./config.site.js?v=config-v46.0";
+import { CONFIG } from "./config.site.js?v=config-v47.0";
 import { speakEnglish, stopSpeaking, transcribeAtHome } from "./english.js?v=en-speak-v44";
 
 /** Azure 單次評分上限 30 秒 */
@@ -17,8 +17,10 @@ const takes = new Map();
 const says = new Map();
 /** Apps Script 沒設定 Azure 時不再送錄音 */
 let azureOff = false;
-/** @type {{ getSentences: () => { en: string, zh: string }[], beforeAudio?: () => void } | null} */
+/** @type {{ getSentences: (ui?: string) => { en: string, zh: string }[], beforeAudio?: () => void } | null} */
 let deps = null;
+/** @type {'read'|'dlg'} */
+let shadowUi = "read";
 
 /** @type {MediaStream | null} */
 let stream = null;
@@ -29,7 +31,14 @@ let recTimer = 0;
 let mineAudio = null;
 let busy = false;
 
-const $ = (sel) => document.querySelector(sel);
+function shadowSel(sel) {
+  if (shadowUi !== "dlg") return sel;
+  return String(sel)
+    .replace("#en-shadow-", "#en-dlg-shadow-")
+    .replace("#btn-en-shadow-", "#btn-en-dlg-shadow-");
+}
+
+const $ = (sel) => document.querySelector(shadowSel(sel));
 
 function escapeHtml(s) {
   return String(s)
@@ -469,12 +478,15 @@ export function resetShadow() {
   says.clear();
   sentences = [];
   index = 0;
-  const card = $("#en-shadow-card");
-  if (card) card.hidden = true;
+  const readCard = document.querySelector("#en-shadow-card");
+  if (readCard) readCard.hidden = true;
+  const dlgCard = document.querySelector("#en-dlg-shadow-card");
+  if (dlgCard) dlgCard.hidden = true;
 }
 
-export function openShadow(startAt = 0) {
-  sentences = (deps?.getSentences() || []).filter((s) => s.en);
+export function openShadow(startAt = 0, ui = "read") {
+  shadowUi = ui === "dlg" ? "dlg" : "read";
+  sentences = (deps?.getSentences(shadowUi) || []).filter((s) => s.en);
   if (!sentences.length) return;
   index = Math.max(0, Math.min(sentences.length - 1, startAt));
   const card = $("#en-shadow-card");
@@ -484,28 +496,56 @@ export function openShadow(startAt = 0) {
   card.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-/** @param {{ getSentences: () => { en: string, zh: string }[], beforeAudio?: () => void }} d */
-export function initShadow(d) {
-  deps = d;
-  $("#btn-en-shadow-model")?.addEventListener("click", () => void playModel());
+function bindShadowUi(ui) {
+  const use = () => {
+    shadowUi = ui;
+  };
+  shadowUi = ui;
+  $("#btn-en-shadow-model")?.addEventListener("click", () => {
+    use();
+    void playModel();
+  });
   $("#btn-en-shadow-rec")?.addEventListener("click", () => {
+    use();
     if (isRecording()) stopRecording();
     else void startRecording();
   });
-  $("#btn-en-shadow-mine")?.addEventListener("click", () => void playMine());
-  $("#btn-en-shadow-both")?.addEventListener("click", () => void playBoth());
-  $("#btn-en-shadow-prev")?.addEventListener("click", () => go(-1));
-  $("#btn-en-shadow-next")?.addEventListener("click", () => go(1));
+  $("#btn-en-shadow-mine")?.addEventListener("click", () => {
+    use();
+    void playMine();
+  });
+  $("#btn-en-shadow-both")?.addEventListener("click", () => {
+    use();
+    void playBoth();
+  });
+  $("#btn-en-shadow-prev")?.addEventListener("click", () => {
+    use();
+    go(-1);
+  });
+  $("#btn-en-shadow-next")?.addEventListener("click", () => {
+    use();
+    go(1);
+  });
   $("#btn-en-shadow-close")?.addEventListener("click", () => {
+    use();
     if (isRecording()) stopRecording();
-      stopMine();
+    stopMine();
     const card = $("#en-shadow-card");
     if (card) card.hidden = true;
   });
   $("#en-shadow-score")?.addEventListener("click", (e) => {
+    use();
     const btn = e.target.closest("[data-shadow-word]");
     if (!btn) return;
     stopMine();
     void speakEnglish(btn.dataset.shadowWord, { fast: true, lang: "en" });
   });
+}
+
+/** @param {{ getSentences: (ui?: string) => { en: string, zh: string }[], beforeAudio?: () => void }} d */
+export function initShadow(d) {
+  deps = d;
+  bindShadowUi("read");
+  bindShadowUi("dlg");
+  shadowUi = "read";
 }

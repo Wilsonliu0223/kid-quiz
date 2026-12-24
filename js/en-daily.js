@@ -37,7 +37,7 @@ import {
 } from "./en-morph.js?v=en-morph-v9";
 import { getSelectedChild } from "./store.js";
 import { logQuizResult } from "./score-log.js?v=score-log-v2";
-import { initShadow, openShadow, resetShadow } from "./en-shadow.js?v=en-shadow-v8";
+import { initShadow, openShadow, resetShadow } from "./en-shadow.js?v=en-shadow-v9";
 
 /** @type {{ showView: Function, showWarn?: Function, showOk?: Function, openEnSetup?: Function } | null} */
 let deps = null;
@@ -65,8 +65,12 @@ let quizIndex = 0;
 /** @type {(string|null)[]} 每題已選答案（可回頭改） */
 let quizAnswers = [];
 let quizCorrect = 0;
-/** @type {'read'|'dialogue'} */
+/** @type {'read'|'dialogue'|'week'|'miss'} */
 let quizKind = "read";
+/** 對話跟讀選的角色 */
+let dlgRole = "";
+/** 聽寫這題是否已點開中文 */
+let dictationZhOpen = false;
 /** 送出後逐題看對錯 */
 let quizReviewing = false;
 
@@ -885,6 +889,109 @@ function reviewKey() {
   return `kid-quiz-en-review-${getSelectedChild() || "A"}`;
 }
 
+function progressKey() {
+  return `kid-quiz-en-progress-${getSelectedChild() || "A"}`;
+}
+
+function loadProgress() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(progressKey()) || "{}");
+    return raw && typeof raw === "object" ? raw : {};
+  } catch {
+    return {};
+  }
+}
+
+function articleProgress(id) {
+  const row = loadProgress()[String(id || "")] || {};
+  return {
+    read: !!row.read,
+    quiz: !!row.quiz,
+    dialogue: !!row.dialogue,
+  };
+}
+
+function markArticleProgress(id, field) {
+  const key = String(id || "");
+  if (!key || !field) return;
+  const map = loadProgress();
+  const row = map[key] && typeof map[key] === "object" ? map[key] : {};
+  row[field] = todayIso();
+  map[key] = row;
+  localStorage.setItem(progressKey(), JSON.stringify(map));
+}
+
+function quizMissKey() {
+  return `kid-quiz-en-quiz-miss-${getSelectedChild() || "A"}`;
+}
+
+function loadQuizMisses() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(quizMissKey()) || "[]");
+    return Array.isArray(raw) ? raw : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveQuizMisses(list) {
+  localStorage.setItem(quizMissKey(), JSON.stringify(list.slice(-80)));
+}
+
+function quizMissId(articleId, kind, q) {
+  return `${articleId}|${kind}|${String(q || "").trim()}`;
+}
+
+function dueQuizMisses() {
+  const today = todayIso();
+  return loadQuizMisses().filter((m) => m && m.dueDate && m.dueDate <= today && m.q && m.answer);
+}
+
+function rememberQuizMisses() {
+  if (quizKind !== "read" && quizKind !== "dialogue") return;
+  if (!current) return;
+  const list = loadQuizMisses();
+  const tomorrow = addDaysIso(todayIso(), 1);
+  for (let i = 0; i < quizQs.length; i++) {
+    const q = quizQs[i];
+    if (!q || q.type === "vocab") continue;
+    const id = quizMissId(current.id, quizKind, q.q);
+    const at = list.findIndex((m) => m.id === id);
+    if (quizItemCorrect(i)) {
+      if (at >= 0) list.splice(at, 1);
+      continue;
+    }
+    const row = {
+      id,
+      articleId: current.id,
+      kind: quizKind,
+      dueDate: tomorrow,
+      type: "comp",
+      q: q.q,
+      options: [...(q.options || [])],
+      answer: q.answer,
+    };
+    if (at >= 0) list[at] = row;
+    else list.push(row);
+  }
+  saveQuizMisses(list);
+}
+
+function applyMissQuizResults() {
+  if (quizKind !== "miss") return;
+  const list = loadQuizMisses();
+  const tomorrow = addDaysIso(todayIso(), 1);
+  for (let i = 0; i < quizQs.length; i++) {
+    const q = quizQs[i];
+    if (!q?.missId) continue;
+    const at = list.findIndex((m) => m.id === q.missId);
+    if (at < 0) continue;
+    if (quizItemCorrect(i)) list.splice(at, 1);
+    else list[at].dueDate = tomorrow;
+  }
+  saveQuizMisses(list);
+}
+
 function loadReview() {
   try {
     const raw = localStorage.getItem(reviewKey());
@@ -1228,15 +1335,17 @@ export function initEnDaily(d) {
   deps = d;
   bindUi();
   initShadow({
-    getSentences: () => {
+    getSentences: (ui) => {
       if (!current) return [];
+      if (ui === "dlg") return dialogueShadowSentences();
       const en = splitEnglishSentences(bodyForLevel(current));
       const zh = alignedZhChunks(en) || [];
       return en.map((s, i) => ({ en: s, zh: zh[i] || "" }));
     },
     beforeAudio: () => stopPlayBar(),
   });
-  $("#btn-en-shadow-open")?.addEventListener("click", () => openShadow(0));
+  $("#btn-en-shadow-open")?.addEventListener("click", () => openShadow(0, "read"));
+  $("#btn-en-dlg-shadow-open")?.addEventListener("click", () => openDialogueShadow());
 }
 
 export function openEnHub() {
@@ -1248,7 +1357,7 @@ export function openEnHub() {
 
 /** 離開閱讀／對話頁時收掉播放列，避免擋住英語翻牌等畫面 */
 export function onEnViewChange(name) {
-  if (name !== "enDailyRead") resetShadow();
+  if (name !== "enDailyRead" && name !== "enDailyDialogue") resetShadow();
   if (name === "enDailyRead" || name === "enDailyDialogue") return;
   if (name === "enWritingRead") {
     stopPlayBar({ dismiss: true });
@@ -1283,10 +1392,17 @@ function syncHubMeta() {
   const n = articles.filter((a) => a.date === todayIso()).length;
   const rev = loadReview();
   const due = rev.filter((x) => isReviewDue(x)).length;
+  const missDue = dueQuizMisses().length;
   meta.textContent =
     (n ? `今日 ${n} 篇` : "今日尚無文章") +
     (due ? ` · 聽寫 ${due} 個還不會` : "") +
-    (rev.length ? ` · 生字 ${rev.length}` : "");
+    (rev.length ? ` · 生字 ${rev.length}` : "") +
+    (missDue ? ` · 小測錯題 ${missDue}` : "");
+  const missBtn = $("#btn-en-hub-quiz-miss");
+  if (missBtn) {
+    missBtn.hidden = !missDue;
+    missBtn.textContent = missDue ? `小測錯題（${missDue}）` : "小測錯題";
+  }
 }
 
 function bindUi() {
@@ -1297,6 +1413,9 @@ function bindUi() {
   $("#btn-en-hub-daily")?.addEventListener("click", () => openDailyList());
   $("#btn-en-hub-dictation")?.addEventListener("click", () => {
     void openDictation();
+  });
+  $("#btn-en-hub-quiz-miss")?.addEventListener("click", () => {
+    startQuizMiss();
   });
   $("#btn-en-hub-review")?.addEventListener("click", () => {
     void openReview();
@@ -1321,7 +1440,10 @@ function bindUi() {
         level = lv;
         localStorage.setItem("kid-quiz-en-daily-level", level);
         syncLevelChips();
-        if (isDialogueActive()) renderDialogue();
+        if (isDialogueActive()) {
+          resetShadow();
+          renderDialogue();
+        }
         else if (
           current &&
           $("#view-en-daily-read")?.classList.contains("view-active")
@@ -1474,6 +1596,10 @@ function bindUi() {
   $("#btn-en-daily-dictation-speak")?.addEventListener("click", () => {
     void speakDictationWord();
   });
+  $("#btn-en-daily-dictation-zh")?.addEventListener("click", () => {
+    dictationZhOpen = true;
+    paintDictationHint(dictationQs[dictationIndex]);
+  });
   $("#btn-en-daily-dictation-next")?.addEventListener("click", () => {
     void onDictationNext();
   });
@@ -1490,7 +1616,7 @@ function bindUi() {
       return;
     }
     if (confirm("離開小測？進度不會儲存。")) {
-      if (quizKind === "week") {
+      if (quizKind === "week" || quizKind === "miss") {
         openEnHub();
       } else if (quizKind === "dialogue") {
         deps?.showView("enDailyDialogue");
@@ -1652,10 +1778,17 @@ function renderArticleList() {
     btn.className = "en-daily-card";
     const cat = CAT_LABEL[art.category] || art.category;
     const zh = titleZhOf(art);
+    const prog = articleProgress(art.id);
+    const tags = [
+      prog.read ? "讀過" : "",
+      prog.quiz ? "小測完成" : "",
+      prog.dialogue ? "對話完成" : "",
+    ].filter(Boolean);
     btn.innerHTML = `<span class="en-daily-card-cat">${escapeHtml(cat)}</span>
       <span class="en-daily-card-title">${escapeHtml(art.title)}</span>
       ${zh ? `<span class="en-daily-card-title-zh">${escapeHtml(zh)}</span>` : ""}
-      <span class="en-daily-card-meta">${art.status === "draft" ? "草稿" : "已發布"} · ${escapeHtml(art.date)} · Level 可切換</span>`;
+      <span class="en-daily-card-meta">${art.status === "draft" ? "草稿" : "已發布"} · ${escapeHtml(art.date)} · Level 可切換</span>
+      ${tags.length ? `<span class="en-daily-card-done">${tags.map((t) => `<span>${escapeHtml(t)}</span>`).join("")}</span>` : ""}`;
     btn.addEventListener("click", () => openReader(art.id));
     list.appendChild(btn);
   }
@@ -1680,6 +1813,8 @@ function openReader(id) {
   glossStack = [];
   hideGloss();
   dlgZhCache.clear();
+  dlgRole = "";
+  markArticleProgress(current.id, "read");
   deps?.showView("enDailyRead");
   renderReader();
 }
@@ -1974,6 +2109,47 @@ async function playFullCurrent() {
   });
 }
 
+function dialogueShadowSentences() {
+  const d = current ? dialogueOf(current) : null;
+  if (!d || !dlgRole) return [];
+  return (d.turns || [])
+    .filter((t) => String(t.speaker || "").trim() === dlgRole)
+    .map((t) => ({ en: turnText(t), zh: turnZh(t) }))
+    .filter((s) => s.en);
+}
+
+function openDialogueShadow() {
+  if (!dlgRole) {
+    deps?.showWarn?.("先選角色", "先選你要演的角色，再跟讀自己的台詞。");
+    return;
+  }
+  if (!dialogueShadowSentences().length) {
+    deps?.showWarn?.("這個角色沒有台詞", "換一個角色再跟讀。");
+    return;
+  }
+  openShadow(0, "dlg");
+}
+
+function renderDialogueRoles(d) {
+  const box = $("#en-dlg-role-chips");
+  if (!box) return;
+  const names = dialogueSpeakerNames(d);
+  if (dlgRole && !names.includes(dlgRole)) dlgRole = "";
+  box.innerHTML = "";
+  for (const name of names) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "chip" + (name === dlgRole ? " chip-active" : "");
+    btn.textContent = name;
+    btn.addEventListener("click", () => {
+      dlgRole = name;
+      resetShadow();
+      renderDialogue();
+    });
+    box.appendChild(btn);
+  }
+}
+
 function openDialogue() {
   if (!current) return;
   if (!dialogueOf(current)) {
@@ -1982,6 +2158,7 @@ function openDialogue() {
   }
   hideGloss();
   stopPlayBar();
+  resetShadow();
   deps?.showView("enDailyDialogue");
   renderDialogue();
 }
@@ -2002,13 +2179,16 @@ function renderDialogue() {
     roles.textContent = list.length ? `角色：${list.join(" / ")}` : "";
     roles.hidden = !list.length;
   }
+  renderDialogueRoles(d);
   const extra = dialogueFocusWords(d);
   if (bodyEl) {
     bodyEl.innerHTML = (d.turns || [])
       .map((t, i) => {
         const text = turnText(t);
-        const name = escapeHtml(String(t.speaker || `A${i + 1}`));
-        return `<div class="en-dlg-turn"><span class="en-dlg-speaker">${name}</span><span class="en-sent-row"><button type="button" class="en-sent-play" data-en-sent-play="${i}" data-en-speaker="${name}" aria-label="播放這句">▶</button><span class="en-sent" data-en-sent="${i}">${renderClickableText(text, current, extra, true)}</span></span><button type="button" class="en-dlg-zh-toggle" data-en-dlg-zh="${i}">中文 ▼</button><p class="en-dlg-zh" data-en-dlg-zh-text="${i}" hidden></p></div>`;
+        const speaker = String(t.speaker || `A${i + 1}`);
+        const name = escapeHtml(speaker);
+        const mine = dlgRole && speaker.trim() === dlgRole ? " is-my-role" : "";
+        return `<div class="en-dlg-turn${mine}"><span class="en-dlg-speaker">${name}</span><span class="en-sent-row"><button type="button" class="en-sent-play" data-en-sent-play="${i}" data-en-speaker="${name}" aria-label="播放這句">▶</button><span class="en-sent" data-en-sent="${i}">${renderClickableText(text, current, extra, true)}</span></span><button type="button" class="en-dlg-zh-toggle" data-en-dlg-zh="${i}">中文 ▼</button><p class="en-dlg-zh" data-en-dlg-zh-text="${i}" hidden></p></div>`;
       })
       .join("");
     bindWordClicks(bodyEl);
@@ -3173,19 +3353,18 @@ function dictationZhHint(q) {
 
 function paintDictationHint(q) {
   const el = $("#en-daily-dictation-hint");
+  const zhBtn = $("#btn-en-daily-dictation-zh");
+  const zhEl = $("#en-daily-dictation-zh");
   if (!el) return;
   const letters = dictationLetterCount(q?.word);
   const zh = dictationZhHint(q);
-  if (zh && letters) {
-    el.textContent = `提示：${zh} · ${letters} 個字母`;
-  } else if (zh) {
-    el.textContent = `提示：${zh}`;
-  } else if (letters) {
-    el.textContent = `提示：這個字有 ${letters} 個字母`;
-  } else {
-    el.textContent = "";
-  }
+  el.textContent = letters ? `這個字有 ${letters} 個字母` : "";
   el.hidden = !el.textContent;
+  if (zhEl) {
+    zhEl.textContent = zh ? `中文：${zh}` : "";
+    zhEl.hidden = !zh || !dictationZhOpen;
+  }
+  if (zhBtn) zhBtn.hidden = !zh || dictationZhOpen;
 }
 
 async function openDictation(opts = {}) {
@@ -3239,6 +3418,7 @@ function renderDictationQ() {
       dictationIndex >= dictationQs.length - 1 ? "送出" : "送出";
   }
   dictationLocked = false;
+  dictationZhOpen = false;
   paintDictationHint(q);
   if (q?.word) prefetchEnglishAudio(q.word);
   if (q && !dictationZhHint(q)) {
@@ -3279,6 +3459,8 @@ async function onDictationNext() {
   dictationLocked = true;
   if (ok) dictationCorrect += 1;
   recordDictationResult(q.word, ok);
+  dictationZhOpen = true;
+  paintDictationHint(q);
   if (fb) {
     fb.hidden = false;
     fb.classList.toggle("is-ok", ok);
@@ -3513,6 +3695,33 @@ function startMiniQuiz() {
   deps?.showView("enDailyQuiz");
 }
 
+function startQuizMiss() {
+  const due = dueQuizMisses();
+  if (!due.length) {
+    deps?.showWarn?.("今天沒有小測錯題", "閱讀或對話小測答錯的理解題，隔天會出現在這裡。");
+    syncHubMeta();
+    return;
+  }
+  quizKind = "miss";
+  quizReviewing = false;
+  quizQs = due.slice(0, 8).map((m) => ({
+    type: "comp",
+    q: m.q,
+    options: shuffle([...(m.options || [])]),
+    answer: m.answer,
+    missId: m.id,
+  }));
+  quizAnswers = quizQs.map(() => null);
+  quizIndex = 0;
+  quizCorrect = 0;
+  const subj = $("#en-daily-quiz-subject");
+  if (subj) subj.textContent = "小測錯題";
+  const back = $("#btn-en-daily-quiz-back");
+  if (back) back.textContent = "← 返回";
+  renderQuizQ();
+  deps?.showView("enDailyQuiz");
+}
+
 function startDialogueQuiz() {
   if (!current) return;
   const d = dialogueOf(current);
@@ -3668,7 +3877,7 @@ function enterQuizReview() {
   const hint = $("#en-daily-quiz-review-hint");
   if (hint) hint.hidden = false;
   const back = $("#btn-en-daily-quiz-back");
-  if (back) back.textContent = quizKind === "week" ? "← 回英語" : "← 回列表";
+  if (back) back.textContent = quizKind === "week" || quizKind === "miss" ? "← 回英語" : "← 回列表";
   renderQuizQ();
 }
 
@@ -3678,7 +3887,7 @@ function leaveQuizReview() {
   if (hint) hint.hidden = true;
   const back = $("#btn-en-daily-quiz-back");
   if (back) back.textContent = "← 返回";
-  if (quizKind === "week") openEnHub();
+  if (quizKind === "week" || quizKind === "miss") openEnHub();
   else openDailyList();
 }
 
@@ -3704,9 +3913,11 @@ function renderQuizQ() {
       typeLabel.textContent =
         quizKind === "week"
           ? "哪個字是這個意思？"
-          : q?.type === "vocab"
-            ? "Which word matches this meaning?"
-            : "Reading check";
+          : quizKind === "miss"
+            ? "再做一次這題"
+            : q?.type === "vocab"
+              ? "Which word matches this meaning?"
+              : "Reading check";
     }
   }
   if (prompt) prompt.textContent = q?.q || "";
@@ -3807,6 +4018,11 @@ async function submitMiniQuiz() {
       recordDictationResult(q.answer, Boolean(ok));
     }
   }
+  rememberQuizMisses();
+  applyMissQuizResults();
+  if (quizKind === "read" && current) markArticleProgress(current.id, "quiz");
+  if (quizKind === "dialogue" && current) markArticleProgress(current.id, "dialogue");
+  syncHubMeta();
   try {
     await finishQuiz();
   } catch (e) {
@@ -3838,14 +4054,22 @@ async function finishQuiz() {
         subject: "en",
         child,
         mode:
-          quizKind === "dialogue" ? "daily-dialogue" : quizKind === "week" ? "daily-week" : "daily-read",
+          quizKind === "dialogue"
+            ? "daily-dialogue"
+            : quizKind === "week"
+              ? "daily-week"
+              : quizKind === "miss"
+                ? "daily-miss"
+                : "daily-read",
         autoCorrect: quizCorrect,
         questions: quizQs,
         pending: 0,
       },
       (quizKind === "week"
         ? `這週單字 ${addDaysIso(todayIso(), -6)}～${todayIso()}`
-        : `${quizKind === "dialogue" ? "情境對話" : "每日閱讀"} ${current?.date || ""} ${current?.category || ""}`
+        : quizKind === "miss"
+          ? `小測錯題 ${todayIso()}`
+          : `${quizKind === "dialogue" ? "情境對話" : "每日閱讀"} ${current?.date || ""} ${current?.category || ""}`
       ).trim()
     );
     message = result?.message || "";
@@ -3855,6 +4079,6 @@ async function finishQuiz() {
   }
   deps?.showOk?.(`完成！${quizCorrect} / ${total}`, message, null, [
     { label: "看每題對錯", primary: true, onClick: () => enterQuizReview() },
-    { label: quizKind === "week" ? "回英語" : "回列表", onClick: () => leaveQuizReview() },
+    { label: quizKind === "week" || quizKind === "miss" ? "回英語" : "回列表", onClick: () => leaveQuizReview() },
   ]);
 }

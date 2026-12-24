@@ -14,7 +14,7 @@ import {
   listEnReviewItems,
   patchEnReviewZh,
   ensureReviewChinese,
-} from "./en-daily.js?v=en-daily-v94";
+} from "./en-daily.js?v=en-daily-v103";
 import { speakEnglish, unlockSpeechFromGesture } from "./english.js?v=en-speak-v44";
 
 const PAIR_OPTIONS = [10, 20];

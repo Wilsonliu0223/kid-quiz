@@ -3002,6 +3002,15 @@ body:has(#view-vision.view-active) #app {
   font-size: 0.9rem;
   color: #8a3d1c;
 }
+.writing-try-check .is-ok {
+  color: #145c2e;
+}
+.writing-try-check .is-no {
+  color: #8a3d1c;
+}
+#btn-en-writing-try-check {
+  margin: 8px 0;
+}
 
 .writing-teach {
   margin-top: 6px;
@@ -8597,6 +8606,20 @@ body.sudoku-dragging .sudoku-cell-movable {
   font-size: 0.8rem;
   color: var(--muted);
 }
+.en-daily-card-done {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+.en-daily-card-done span {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #145c2e;
+  background: #e5f6ea;
+  border-radius: 999px;
+  padding: 2px 8px;
+}
 .en-daily-empty-hint,
 .en-daily-loading {
   margin: 0;
@@ -9146,6 +9169,14 @@ body.en-gloss-open .en-play-accent-btn {
 .en-dlg-turn {
   margin-bottom: 4px;
 }
+.en-dlg-turn.is-my-role {
+  background: #eef6ff;
+  border-radius: 10px;
+  padding: 6px 8px 2px;
+}
+#en-dlg-role-chips {
+  margin: 0 0 8px;
+}
 .en-dlg-speaker {
   display: block;
   font-size: 0.82rem;
@@ -9343,6 +9374,17 @@ body.en-gloss-open .en-play-accent-btn {
   font-weight: 700;
   color: #1a5bb8;
   line-height: 1.45;
+}
+.en-daily-dictation-zh {
+  margin: 0 0 10px;
+  text-align: center;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #1a5bb8;
+}
+#btn-en-daily-dictation-zh {
+  display: block;
+  margin: 0 auto 10px;
 }
 .en-daily-dictation-feedback {
   margin: 0;

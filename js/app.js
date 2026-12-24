@@ -9,7 +9,7 @@ import {
   formatEnExamTitle,
   dedupeEnExamLessons,
 } from "./exam-books.js";
-import { CONFIG } from "./config.site.js?v=config-v46.0";
+import { CONFIG } from "./config.site.js?v=config-v47.0";
 import {
   loadZhItems,
   loadEnItems,
@@ -74,7 +74,7 @@ import {
 import { initFlipIdiom } from "./flip-idiom.js?v=idiom-flip-v5";
 import { initIdiomQuiz } from "./idiom-quiz.js?v=idiom-quiz-v3";
 import { initWriting } from "./writing.js?v=writing-v8";
-import { initEnWriting } from "./en-writing.js?v=en-writing-v16";
+import { initEnWriting } from "./en-writing.js?v=en-writing-v19";
 import { initLifeObserve } from "./life-observe.js?v=life-observe-v19";
 import {
   initZhPractice,
@@ -118,7 +118,7 @@ import { initNumMemory, openNumMemory } from "./num-memory.js?v=num-mem-v1";
 import { initVision, openVision } from "./vision.js?v=vision-v30";
 import { initSudoku, openSudokuHome } from "./sudoku.js?v=sudoku-v12";
 import { initGifted } from "./gifted.js?v=gifted-v21";
-import { initEnDaily, openEnHub, onEnViewChange } from "./en-daily.js?v=en-daily-v102";
+import { initEnDaily, openEnHub, onEnViewChange } from "./en-daily.js?v=en-daily-v103";
 import { initFlipEn } from "./flip-en.js?v=en-flip-v9";
 import {
   addMistake,
