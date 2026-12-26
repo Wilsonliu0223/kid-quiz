@@ -1,9 +1,9 @@
 /**
- * 3D 夾娃娃：單人闖關，關卡可任選。
+ * 3D 夾娃娃：闖關路線、甩勾、金幣與商人強化。
  */
 import * as THREE from "three";
 import { getSelectedChild } from "../store.js";
-import { CLAW_LEVELS, CLAW_LEVEL_COUNT, clawLevelById } from "./levels.js?v=claw-v14";
+import { CLAW_LEVELS, CLAW_LEVEL_COUNT, clawLevelById } from "./levels.js?v=claw-v15";
 import { createPlush, plushRadius, KIND_NAME } from "./prizes.js?v=claw-v10";
 
 const $ = (sel) => document.querySelector(sel);
@@ -56,15 +56,52 @@ function saveKey() {
   return `kid-quiz-claw-${getSelectedChild() || "A"}`;
 }
 
+const SHOP_ITEMS = [
+  { id: "power", name: "加力爪", desc: "夾得更緊，比較不會滑掉。", prices: [16, 32, 52] },
+  { id: "steady", name: "穩繩", desc: "送到洞口時比較不容易晃掉。", prices: [14, 28, 46] },
+  { id: "swing", name: "甩勾爪", desc: "甩出去擺得更遠，比較容易勾到旁邊的娃娃。", prices: [18, 36, 58] },
+];
+
+const MAP_ZONES = [
+  { title: "新手巷", ids: [1, 2, 3, 4] },
+  { title: "絨毛街", ids: [5, 6, 7, 8] },
+  { shop: true },
+  { title: "移動市集", ids: [9, 10, 11, 12, 13, 14] },
+  { title: "甩勾塔", ids: [15, 16, 17, 18] },
+];
+
+function clampUp(n) {
+  return Math.max(0, Math.min(3, Number(n) || 0));
+}
+
+function starsCoins(levelId, stars) {
+  return 10 + levelId * 2 + stars * 5;
+}
+
 function loadProgress() {
   try {
     const raw = JSON.parse(localStorage.getItem(saveKey()) || "{}");
+    const stars = raw.stars && typeof raw.stars === "object" ? raw.stars : {};
+    let coins = Number(raw.coins);
+    if (!Number.isFinite(coins)) {
+      coins = 0;
+      for (const lv of CLAW_LEVELS) {
+        const s = Number(stars[lv.id] || 0);
+        if (s > 0) coins += starsCoins(lv.id, s);
+      }
+    }
     return {
       unlocked: Math.max(1, Number(raw.unlocked) || 1),
-      stars: raw.stars && typeof raw.stars === "object" ? raw.stars : {},
+      stars,
+      coins: Math.max(0, coins),
+      ups: {
+        power: clampUp(raw.ups?.power),
+        steady: clampUp(raw.ups?.steady),
+        swing: clampUp(raw.ups?.swing),
+      },
     };
   } catch {
-    return { unlocked: 1, stars: {} };
+    return { unlocked: 1, stars: {}, coins: 0, ups: { power: 0, steady: 0, swing: 0 } };
   }
 }
 
@@ -550,6 +587,9 @@ function spawnLevel(level) {
     heldDropped: false,
     ended: false,
   };
+  play.ups = loadProgress().ups;
+  play.lastMoveX = 0;
+  play.lastMoveZ = 1;
   camMode = level.camHint || "iso";
   syncCamButtons();
   updateHud();
@@ -599,13 +639,17 @@ function moveGantry(dt) {
   const sp = play.level.speed;
   play.trolleyX = THREE.MathUtils.clamp(play.trolleyX + v.x * sp * dt, -BOUNDS.x, BOUNDS.x);
   play.trolleyZ = THREE.MathUtils.clamp(play.trolleyZ + v.z * sp * dt, -BOUNDS.z, BOUNDS.z);
+  if (v.x || v.z) {
+    play.lastMoveX = v.x;
+    play.lastMoveZ = v.z;
+  }
 }
 
 function stepHang(dt) {
   if (!play) return;
   const cable = Math.max(0.16, GANTRY_Y - play.clawY);
   const k = 16 / cable;
-  const damp = play.phase === "drop" || play.phase === "close" ? 11 : 7.2;
+  const damp = play.phase === "drop" || play.phase === "close" ? 5.4 : 7.2;
   play.hangVX += (play.trolleyX - play.clawX) * k * dt;
   play.hangVZ += (play.trolleyZ - play.clawZ) * k * dt;
   play.hangVX *= Math.exp(-damp * dt);
@@ -621,9 +665,12 @@ function setPhase(phase) {
     play.dropVy = 0.18;
     play.dropBlocked = 0;
     play.dropContact = 0;
-    play.hangVX *= 0.25;
-    play.hangVZ *= 0.25;
-    $("#claw-msg").textContent = "下降中，可按合爪提早合攏。";
+    const keep = 0.68 + 0.08 * (play.ups?.swing || 0);
+    play.hangVX *= keep;
+    play.hangVZ *= keep;
+    $("#claw-msg").textContent = play.swingDrop
+      ? "甩勾下降中，爪子還在晃，可按合爪。"
+      : "下降中，可按合爪提早合攏。";
   }
   syncGrabButtons();
 }
@@ -654,6 +701,21 @@ function tryClose() {
 function onGrabAction() {
   if (play?.phase === "drop") tryClose();
   else tryGrab();
+}
+
+function trySwingGrab() {
+  if (!play || play.ended) return;
+  if (play.phase === "drop") {
+    tryClose();
+    return;
+  }
+  if (play.phase !== "idle" || play.triesLeft <= 0) return;
+  const boost = 1.35 + 0.22 * (play.ups?.swing || 0);
+  play.hangVX += (play.lastMoveX || 0) * boost;
+  play.hangVZ += (play.lastMoveZ || 1) * boost;
+  play.swingDrop = true;
+  tryGrab();
+  play.swingDrop = false;
 }
 
 function prizeSpheres(p) {
@@ -847,7 +909,9 @@ function measureGrab(p) {
   if (hits <= 1) wrap = Math.min(wrap, 0.28);
   if (parts.body === 0 && parts.head === 0) wrap = Math.min(wrap, 0.26);
   if (parts.body === 0) wrap *= 0.84;
-  wrap *= play.level.strength;
+  wrap *= play.level.strength * (1 + 0.07 * (play.ups?.power || 0));
+  const swingSp = Math.hypot(play.hangVX, play.hangVZ);
+  if (hits >= 1 && swingSp > 0.22) wrap += 0.05 + 0.025 * (play.ups?.swing || 0);
   let kind = "miss";
   if (hits >= 1 && wrap >= 0.18 && wrap < 0.32) kind = "hook";
   else if (wrap >= 0.32 && wrap < 0.48) kind = "shallow";
@@ -1089,16 +1153,21 @@ function finishLevel(won) {
   if (!play || play.ended) return;
   play.ended = true;
   const stars = won ? starsFor() : 0;
+  let earned = 0;
   if (won) {
     const prog = loadProgress();
     const prev = Number(prog.stars[play.level.id] || 0);
+    if (prev <= 0) earned = starsCoins(play.level.id, stars);
+    else if (stars > prev) earned = (stars - prev) * 5 + 2;
+    else earned = 2;
+    prog.coins += earned;
     prog.stars[play.level.id] = Math.max(prev, stars);
     prog.unlocked = Math.max(prog.unlocked, Math.min(CLAW_LEVEL_COUNT, play.level.id + 1));
     saveProgress(prog);
   }
   $("#claw-result-title").textContent = won ? "過關！" : "再試一次";
   $("#claw-result-detail").textContent = won
-    ? `${play.level.name} · ${stars} 星 · 夾到 ${play.got} 隻`
+    ? `${play.level.name} · ${stars} 星 · 夾到 ${play.got} 隻 · 金幣 +${earned}`
     : `${play.level.goal}。還差一點，調整對準再夾。`;
   const nextBtn = $("#btn-claw-next");
   if (nextBtn) nextBtn.hidden = !(won && play.level.id < CLAW_LEVEL_COUNT);
@@ -1135,7 +1204,11 @@ function stepPhysics(dt) {
       const swing = Math.hypot(play.hangVX, play.hangVZ);
       const decay =
         play.holdKind === "hook" ? 0.55 : play.holdKind === "shallow" ? 0.28 : play.holdKind === "loose" ? 0.12 : 0.035;
-      play.grip -= dt * (decay + swing * (firm ? 0.18 : 0.55)) * (1.28 - play.level.strength);
+      play.grip -=
+        dt *
+        (decay + swing * (firm ? 0.18 : 0.55)) *
+        (1.28 - play.level.strength) *
+        (1 - 0.14 * (play.ups?.steady || 0));
       if (play.holdKind === "hook" && play.phase === "lift" && play.t > 0.22) {
         dropHeld("只勾到一點，娃娃滑掉了。");
       } else if (play.phase === "lift" && (play.holdKind === "shallow" || play.grip < 0.4)) {
@@ -1404,17 +1477,86 @@ function renderMenu() {
   const wrap = $("#claw-level-list");
   if (!wrap) return;
   const prog = loadProgress();
+  const coinEl = $("#claw-menu-coins");
+  if (coinEl) coinEl.textContent = `金幣 ${prog.coins}`;
   wrap.innerHTML = "";
-  for (const lv of CLAW_LEVELS) {
-    const stars = Number(prog.stars[lv.id] || 0);
+  let step = 0;
+  for (const zone of MAP_ZONES) {
+    if (zone.shop) {
+      const shop = document.createElement("button");
+      shop.type = "button";
+      shop.className = "claw-map-shop";
+      shop.innerHTML = `<span class="claw-map-shop-name">商人小舖</span>
+        <span class="claw-map-shop-meta">用金幣強化爪子</span>`;
+      shop.addEventListener("click", () => openShop());
+      wrap.appendChild(shop);
+      continue;
+    }
+    const title = document.createElement("p");
+    title.className = "claw-map-zone";
+    title.textContent = zone.title;
+    wrap.appendChild(title);
+    for (const id of zone.ids) {
+      const lv = clawLevelById(id);
+      const stars = Number(prog.stars[lv.id] || 0);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "claw-map-node" + (step % 2 ? " claw-map-node-right" : "");
+      btn.innerHTML = `<span class="claw-map-num">${lv.id}</span>
+        <span class="claw-map-text"><span class="claw-level-name">${lv.name}</span>
+        <span class="claw-level-meta">${lv.goal}${stars ? " · " + "★".repeat(stars) : ""}</span></span>`;
+      btn.addEventListener("click", () => startLevel(lv.id));
+      wrap.appendChild(btn);
+      step += 1;
+    }
+  }
+}
+
+function openShop() {
+  stopLoop();
+  renderShop();
+  deps.showView("clawShop");
+}
+
+function renderShop() {
+  const wrap = $("#claw-shop-list");
+  const coinEl = $("#claw-shop-coins");
+  if (!wrap) return;
+  const prog = loadProgress();
+  if (coinEl) coinEl.textContent = `金幣 ${prog.coins}`;
+  wrap.innerHTML = "";
+  for (const item of SHOP_ITEMS) {
+    const lv = prog.ups[item.id] || 0;
+    const row = document.createElement("div");
+    row.className = "claw-shop-item";
+    const price = lv >= 3 ? 0 : item.prices[lv];
+    row.innerHTML = `<div>
+        <p class="claw-shop-name">${item.name}　${"●".repeat(lv)}${"○".repeat(3 - lv)}</p>
+        <p class="claw-shop-desc">${item.desc}</p>
+      </div>`;
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "btn btn-block claw-level-btn btn-primary";
-    btn.innerHTML = `<span class="claw-level-name">第 ${lv.id} 關 · ${lv.name}</span>
-      <span class="claw-level-meta">${lv.goal}${stars ? " · " + "★".repeat(stars) : ""}</span>`;
-    btn.addEventListener("click", () => startLevel(lv.id));
-    wrap.appendChild(btn);
+    btn.className = "btn btn-primary claw-shop-buy";
+    btn.textContent = lv >= 3 ? "已滿級" : `買 ${price}`;
+    btn.disabled = lv >= 3 || prog.coins < price;
+    btn.addEventListener("click", () => buyUpgrade(item.id));
+    row.appendChild(btn);
+    wrap.appendChild(row);
   }
+}
+
+function buyUpgrade(id) {
+  const item = SHOP_ITEMS.find((it) => it.id === id);
+  if (!item) return;
+  const prog = loadProgress();
+  const lv = prog.ups[id] || 0;
+  if (lv >= 3) return;
+  const price = item.prices[lv];
+  if (prog.coins < price) return;
+  prog.coins -= price;
+  prog.ups[id] = lv + 1;
+  saveProgress(prog);
+  renderShop();
 }
 
 export function openClawMenu() {
@@ -1531,6 +1673,11 @@ function bindKeys() {
       onGrabAction();
       return;
     }
+    if (e.key === "f" || e.key === "F") {
+      e.preventDefault();
+      trySwingGrab();
+      return;
+    }
     const m = map[e.key] || map[e.key.toLowerCase?.()];
     if (!m) return;
     e.preventDefault();
@@ -1556,7 +1703,9 @@ export function initClaw(options) {
     if (confirm("離開這一關？")) openClawMenu();
   });
   $("#btn-claw-grab")?.addEventListener("click", () => onGrabAction());
+  $("#btn-claw-swing")?.addEventListener("click", () => trySwingGrab());
   $("#btn-claw-close")?.addEventListener("click", () => tryClose());
+  $("#btn-claw-shop-back")?.addEventListener("click", () => openClawMenu());
   document.querySelectorAll("[data-claw-cam]").forEach((btn) => {
     btn.addEventListener("click", () => {
       camMode = btn.getAttribute("data-claw-cam") || "iso";

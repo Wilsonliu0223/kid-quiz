@@ -33,7 +33,7 @@
       })();
     </script>
     <link rel="manifest" href="manifest.json" />
-    <link rel="stylesheet" href="css/app.css?v=app-v48.4" />
+    <link rel="stylesheet" href="css/app.css?v=app-v48.5" />
     <link rel="stylesheet" href="css/anqi.css?v=anqi-v20" />
     <script type="importmap">
       {
@@ -129,7 +129,7 @@
             </button>
             <button type="button" class="card card-claw" id="btn-start-claw">
               <span class="card-title">3D 夾娃娃</span>
-              <span class="card-desc">關卡任選 · 可愛絨毛</span>
+              <span class="card-desc">路線闖關 · 商人強化</span>
             </button>
           </div>
         </div>
@@ -2983,11 +2983,25 @@
         <header class="quiz-header">
           <button type="button" class="btn-text" id="btn-claw-menu-back">← 返回</button>
           <span class="quiz-subject">3D 夾娃娃</span>
+          <span class="quiz-progress" id="claw-menu-coins">金幣 0</span>
         </header>
         <div class="claw-menu-body">
-          <h2 class="flip-first-title">單人闖關</h2>
-          <p class="flip-first-hint">關卡都可以直接選。有的關卡娃娃會自己移動。</p>
-          <div id="claw-level-list" class="claw-level-list"></div>
+          <h2 class="flip-first-title">闖關路線</h2>
+          <p class="flip-first-hint">關卡都可以直接選。過關得金幣，可找商人強化。移動後按甩勾。</p>
+          <div id="claw-level-list" class="claw-map"></div>
+        </div>
+      </section>
+
+      <section id="view-claw-shop" class="view view-hidden" aria-label="夾娃娃商人">
+        <header class="quiz-header">
+          <button type="button" class="btn-text" id="btn-claw-shop-back">← 返回</button>
+          <span class="quiz-subject">商人小舖</span>
+          <span class="quiz-progress" id="claw-shop-coins">金幣 0</span>
+        </header>
+        <div class="claw-menu-body">
+          <h2 class="flip-first-title">強化爪子</h2>
+          <p class="flip-first-hint">過關賺到的金幣，可以在這裡買強化。</p>
+          <div id="claw-shop-list" class="claw-shop-list"></div>
         </div>
       </section>
 
@@ -3013,6 +3027,7 @@
               <button type="button" class="claw-cam-btn" data-claw-cam="side">側面</button>
             </div>
             <div class="claw-grab-row">
+              <button type="button" class="btn claw-swing-btn" id="btn-claw-swing">甩勾</button>
               <button type="button" class="btn btn-primary claw-grab-btn" id="btn-claw-grab">夾</button>
               <button type="button" class="btn claw-close-btn" id="btn-claw-close" disabled>合爪</button>
             </div>
@@ -3618,7 +3633,7 @@
         el.hidden = false;
         el.textContent = msg;
       };
-      import("./js/app.js?v=app-v48.48").catch((e) => {
+      import("./js/app.js?v=app-v48.49").catch((e) => {
         console.error(e);
         showLoadError(
           `程式載入失敗：${e.message || e}。請關閉分頁重開；若仍無效請到瀏覽器設定清除此網站快取。`,

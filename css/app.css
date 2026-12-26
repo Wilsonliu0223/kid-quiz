@@ -9790,13 +9790,108 @@ body.en-gloss-open #en-bottom-dock {
   flex: 1;
 }
 
+#view-claw-menu.view-active,
+#view-claw-shop.view-active {
+  max-width: 560px;
+  overflow-y: auto;
+}
 .claw-menu-body {
   padding: 8px 0 20px;
 }
-.claw-level-list {
+.claw-level-list,
+.claw-map {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+.claw-map-zone {
+  margin: 8px 0 0;
+  font-weight: 800;
+  color: #8a3a5a;
+}
+.claw-map-node {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 86%;
+  min-height: 64px;
+  padding: 10px 12px;
+  border: 2px solid #f0a0be;
+  border-radius: 16px;
+  background: #ff7aa8;
+  color: #fff;
+  text-align: left;
+}
+.claw-map-node-right {
+  align-self: flex-end;
+}
+.claw-map-num {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #fff;
+  color: #c43d6e;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.claw-map-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.claw-map-shop {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 14px;
+  border: 2px solid #e0b15a;
+  border-radius: 16px;
+  background: #fff4d8;
+  color: #7a4a12;
+  text-align: left;
+}
+.claw-map-shop-name {
+  font-size: 1.08rem;
+  font-weight: 800;
+}
+.claw-map-shop-meta {
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+.claw-shop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.claw-shop-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  background: #fff4d8;
+  border: 2px solid #e0b15a;
+}
+.claw-shop-name {
+  margin: 0;
+  font-weight: 800;
+  color: #7a4a12;
+}
+.claw-shop-desc {
+  margin: 4px 0 0;
+  font-size: 0.86rem;
+  color: #8a5a28;
+}
+.claw-shop-buy {
+  flex: none;
+  min-width: 84px;
 }
 .claw-level-btn {
   display: flex;
@@ -9914,10 +10009,17 @@ body.en-gloss-open #en-bottom-dock {
   gap: 8px;
 }
 .claw-grab-btn,
-.claw-close-btn {
+.claw-close-btn,
+.claw-swing-btn {
   flex: 1;
   min-height: 64px;
-  font-size: 1.35rem;
+  font-size: 1.15rem;
+}
+.claw-swing-btn {
+  background: #ffe3ef;
+  border: 2px solid #e86a96;
+  color: #8a3a5a;
+  font-weight: 800;
 }
 .claw-grab-btn {
   background: #ff5f93;
