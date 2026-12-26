@@ -42,6 +42,9 @@ let clock = null;
 let raf = 0;
 let running = false;
 let camMode = "iso";
+let camYaw = Math.atan2(1.95, 2.25);
+let camRadius = Math.hypot(1.95, 2.25);
+let camHeight = 2.65;
 let keys = { x: 0, z: 0 };
 let joy = { x: 0, z: 0 };
 let audioCtx = null;
@@ -443,12 +446,22 @@ let playRailX = null;
 /** @type {THREE.Mesh | null} */
 let machineChuteFlap = null;
 
+function presetCamPose(mode, portrait) {
+  if (mode === "front") return { x: 0, y: portrait ? 2.2 : 1.95, z: portrait ? 3.4 : 2.95 };
+  if (mode === "side") return { x: portrait ? 3.35 : 2.9, y: portrait ? 2.1 : 1.85, z: 0.08 };
+  return { x: portrait ? 2.2 : 1.95, y: portrait ? 2.95 : 2.65, z: portrait ? 2.55 : 2.25 };
+}
+
 function setCam() {
   if (!camera) return;
   const portrait = camera.aspect < 0.85;
-  if (camMode === "front") camera.position.set(0, portrait ? 2.2 : 1.95, portrait ? 3.4 : 2.95);
-  else if (camMode === "side") camera.position.set(portrait ? 3.35 : 2.9, portrait ? 2.1 : 1.85, 0.08);
-  else camera.position.set(portrait ? 2.2 : 1.95, portrait ? 2.95 : 2.65, portrait ? 2.55 : 2.25);
+  if (camMode !== "free") {
+    const p = presetCamPose(camMode, portrait);
+    camYaw = Math.atan2(p.x, p.z);
+    camRadius = Math.hypot(p.x, p.z) || 3;
+    camHeight = p.y;
+  }
+  camera.position.set(Math.sin(camYaw) * camRadius, camHeight, Math.cos(camYaw) * camRadius);
   camera.lookAt(0, 0.7, 0);
 }
 
@@ -1432,6 +1445,37 @@ export function onClawViewChange(name) {
   stopLoop();
 }
 
+function bindOrbit() {
+  const canvas = $("#claw-canvas");
+  if (!canvas || canvas.dataset.orbitBound === "1") return;
+  canvas.dataset.orbitBound = "1";
+  let pid = null;
+  let lastX = 0;
+  canvas.addEventListener("pointerdown", (e) => {
+    if (!$("#view-claw-play")?.classList.contains("view-active")) return;
+    pid = e.pointerId;
+    lastX = e.clientX;
+    canvas.setPointerCapture(pid);
+    canvas.classList.add("claw-orbiting");
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (pid !== e.pointerId) return;
+    const dx = e.clientX - lastX;
+    lastX = e.clientX;
+    if (!dx) return;
+    camMode = "free";
+    camYaw -= dx * 0.008;
+    syncCamButtons();
+  });
+  const end = (e) => {
+    if (pid !== e.pointerId) return;
+    pid = null;
+    canvas.classList.remove("claw-orbiting");
+  };
+  canvas.addEventListener("pointerup", end);
+  canvas.addEventListener("pointercancel", end);
+}
+
 function bindJoystick() {
   const pad = $("#claw-joystick");
   const knob = $("#claw-joystick-knob");
@@ -1530,6 +1574,7 @@ export function initClaw(options) {
     stopLoop();
     deps.showView("home");
   });
+  bindOrbit();
   bindJoystick();
   bindKeys();
 }

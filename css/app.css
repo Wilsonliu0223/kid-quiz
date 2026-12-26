@@ -9854,6 +9854,10 @@ body.en-gloss-open #en-bottom-dock {
   width: 100%;
   height: 100%;
   touch-action: none;
+  cursor: grab;
+}
+#claw-canvas.claw-orbiting {
+  cursor: grabbing;
 }
 .claw-controls {
   display: flex;

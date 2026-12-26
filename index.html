@@ -33,7 +33,7 @@
       })();
     </script>
     <link rel="manifest" href="manifest.json" />
-    <link rel="stylesheet" href="css/app.css?v=app-v48.3" />
+    <link rel="stylesheet" href="css/app.css?v=app-v48.4" />
     <link rel="stylesheet" href="css/anqi.css?v=anqi-v20" />
     <script type="importmap">
       {
@@ -2999,7 +2999,7 @@
         </header>
         <p class="claw-hud-goal" id="claw-hud-goal"></p>
         <div class="claw-canvas-wrap" id="claw-canvas-wrap">
-          <canvas id="claw-canvas" aria-label="3D 夾娃娃機台"></canvas>
+          <canvas id="claw-canvas" aria-label="3D 夾娃娃機台，左右滑動可旋轉視角"></canvas>
         </div>
         <p class="claw-msg" id="claw-msg"></p>
         <div class="claw-controls">
@@ -3618,7 +3618,7 @@
         el.hidden = false;
         el.textContent = msg;
       };
-      import("./js/app.js?v=app-v48.47").catch((e) => {
+      import("./js/app.js?v=app-v48.48").catch((e) => {
         console.error(e);
         showLoadError(
           `程式載入失敗：${e.message || e}。請關閉分頁重開；若仍無效請到瀏覽器設定清除此網站快取。`,
