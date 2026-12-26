@@ -9,7 +9,7 @@ import {
   formatEnExamTitle,
   dedupeEnExamLessons,
 } from "./exam-books.js";
-import { CONFIG } from "./config.site.js?v=config-v47.2";
+import { CONFIG } from "./config.site.js?v=config-v47.4";
 import {
   loadZhItems,
   loadEnItems,
@@ -117,7 +117,7 @@ import { initMathPractice, openMathHub } from "./math-practice.js?v=math-hub-v7"
 import { initNumMemory, openNumMemory } from "./num-memory.js?v=num-mem-v1";
 import { initVision, openVision } from "./vision.js?v=vision-v30";
 import { initSudoku, openSudokuHome } from "./sudoku.js?v=sudoku-v12";
-import { initClaw, onClawViewChange } from "./claw/claw.js?v=claw-v6";
+import { initClaw, onClawViewChange } from "./claw/claw.js?v=claw-v8";
 import { initGifted } from "./gifted.js?v=gifted-v21";
 import { initEnDaily, openEnHub, onEnViewChange } from "./en-daily.js?v=en-daily-v103";
 import { initFlipEn } from "./flip-en.js?v=en-flip-v9";
