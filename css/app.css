@@ -203,9 +203,18 @@ body {
 .home-zone-solo .card-sudoku,
 .home-zone-solo .card-gifted,
 .home-zone-solo .card-life,
-.home-zone-solo .card-vision {
+.home-zone-solo .card-vision,
+.home-zone-solo .card-claw {
   min-height: 68px;
   margin-bottom: 0;
+}
+
+.card-claw {
+  background: linear-gradient(160deg, #ffe3f0, #fff7fb);
+  border-color: #f3b4cc;
+}
+.card-claw .card-title {
+  color: #c23b6e;
 }
 
 .home-duo-group + .home-duo-group {
@@ -9775,4 +9784,126 @@ body.en-gloss-open #en-bottom-dock {
 }
 .en-daily-quiz-nav .btn {
   flex: 1;
+}
+
+.claw-menu-body {
+  padding: 8px 0 20px;
+}
+.claw-level-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.claw-level-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-height: 64px;
+  padding: 12px 14px;
+  text-align: left;
+}
+.claw-level-name {
+  font-size: 1.08rem;
+  font-weight: 800;
+}
+.claw-level-meta {
+  font-size: 0.86rem;
+  font-weight: 600;
+  opacity: 0.88;
+}
+.claw-level-locked {
+  background: #f3f0ea;
+  color: #8a8178;
+}
+
+#view-claw-play.view-active {
+  max-width: 560px;
+  height: 100dvh;
+  overflow: hidden;
+  padding-bottom: 10px;
+}
+.claw-play-header {
+  margin-bottom: 4px;
+}
+.claw-hud-goal,
+.claw-msg {
+  margin: 0 0 6px;
+  text-align: center;
+  font-size: 0.92rem;
+  color: #6a3a52;
+}
+.claw-msg {
+  min-height: 1.3em;
+  color: #8a4a28;
+}
+.claw-canvas-wrap {
+  flex: 1;
+  min-height: 260px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #1b1430;
+  box-shadow: inset 0 0 0 2px #f3b4cc;
+}
+#claw-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.claw-controls {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-top: 8px;
+}
+.claw-joystick {
+  width: 118px;
+  height: 118px;
+  border-radius: 50%;
+  background: #ffe3ef;
+  border: 3px solid #f0a0be;
+  position: relative;
+  touch-action: none;
+  flex: none;
+}
+.claw-joystick-knob {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: #ff6f9c;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  margin: -26px 0 0 -26px;
+  box-shadow: 0 4px 0 #d24d7a;
+}
+.claw-control-side {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.claw-cam-row {
+  display: flex;
+  gap: 6px;
+}
+.claw-cam-btn {
+  flex: 1;
+  min-height: 36px;
+  border-radius: 10px;
+  border: 2px solid #f0c2d2;
+  background: #fff;
+  font-weight: 700;
+  color: #8a3a5a;
+}
+.claw-cam-active {
+  background: #ffd6e6;
+  border-color: #e86a96;
+}
+.claw-grab-btn {
+  min-height: 64px;
+  font-size: 1.45rem;
+  background: #ff5f93;
+  border-color: #e0487c;
 }

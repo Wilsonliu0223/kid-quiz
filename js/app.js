@@ -9,7 +9,7 @@ import {
   formatEnExamTitle,
   dedupeEnExamLessons,
 } from "./exam-books.js";
-import { CONFIG } from "./config.site.js?v=config-v47.0";
+import { CONFIG } from "./config.site.js?v=config-v47.2";
 import {
   loadZhItems,
   loadEnItems,
@@ -117,6 +117,7 @@ import { initMathPractice, openMathHub } from "./math-practice.js?v=math-hub-v7"
 import { initNumMemory, openNumMemory } from "./num-memory.js?v=num-mem-v1";
 import { initVision, openVision } from "./vision.js?v=vision-v30";
 import { initSudoku, openSudokuHome } from "./sudoku.js?v=sudoku-v12";
+import { initClaw, onClawViewChange } from "./claw/claw.js?v=claw-v6";
 import { initGifted } from "./gifted.js?v=gifted-v21";
 import { initEnDaily, openEnHub, onEnViewChange } from "./en-daily.js?v=en-daily-v103";
 import { initFlipEn } from "./flip-en.js?v=en-flip-v9";
@@ -286,6 +287,9 @@ const views = {
   anqiFirst: $("#view-anqi-first"),
   anqiPlay: $("#view-anqi-play"),
   anqiOnlinePlay: $("#view-anqi-online-play"),
+  clawMenu: $("#view-claw-menu"),
+  clawPlay: $("#view-claw-play"),
+  clawResult: $("#view-claw-result"),
   skyDuoMenu: $("#view-sky-duo-menu"),
   skyOnlinePlay: $("#view-sky-online-play"),
   skyOnlineResult: $("#view-sky-online-result"),
@@ -335,6 +339,7 @@ function showView(name) {
   }
   if (name === "quizEn") setupEnQuizKeyboardLift();
   onEnViewChange(name);
+  onClawViewChange(name);
 }
 
 function showBootError(msg) {
@@ -2772,6 +2777,14 @@ async function init() {
         [{ label: "好耶", primary: true, onClick: () => onClose?.() }],
         { sub: sub || "" }
       );
+    },
+  });
+  initClaw({
+    showView,
+    showWarn: (title, sub) => {
+      showFeedback("warn", title, [{ label: "好的", primary: true, onClick: () => {} }], {
+        sub: sub || "",
+      });
     },
   });
   initGifted({

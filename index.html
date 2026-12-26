@@ -33,12 +33,13 @@
       })();
     </script>
     <link rel="manifest" href="manifest.json" />
-    <link rel="stylesheet" href="css/app.css?v=app-v47.01" />
+    <link rel="stylesheet" href="css/app.css?v=app-v47.04" />
     <link rel="stylesheet" href="css/anqi.css?v=anqi-v20" />
     <script type="importmap">
       {
         "imports": {
-          "@paddleocr/paddleocr-js": "https://cdn.jsdelivr.net/npm/@paddleocr/paddleocr-js@0.3.2/dist/index.mjs"
+          "@paddleocr/paddleocr-js": "https://cdn.jsdelivr.net/npm/@paddleocr/paddleocr-js@0.3.2/dist/index.mjs",
+          "three": "./vendor/three.module.js"
         }
       }
     </script>
@@ -125,6 +126,10 @@
             <button type="button" class="card card-sudoku" id="btn-start-sudoku">
               <span class="card-title">數獨</span>
               <span class="card-desc">規則教學 · 五難度練習</span>
+            </button>
+            <button type="button" class="card card-claw" id="btn-start-claw">
+              <span class="card-title">3D 夾娃娃</span>
+              <span class="card-desc">單人闖關 · 可愛絨毛</span>
             </button>
           </div>
         </div>
@@ -2973,6 +2978,56 @@
         </div>
       </section>
 
+      <!-- 3D 夾娃娃：關卡 -->
+      <section id="view-claw-menu" class="view view-hidden" aria-label="3D 夾娃娃">
+        <header class="quiz-header">
+          <button type="button" class="btn-text" id="btn-claw-menu-back">← 返回</button>
+          <span class="quiz-subject">3D 夾娃娃</span>
+        </header>
+        <div class="claw-menu-body">
+          <h2 class="flip-first-title">單人闖關</h2>
+          <p class="flip-first-hint">對準絨毛娃娃再夾。過關會解鎖下一關。</p>
+          <div id="claw-level-list" class="claw-level-list"></div>
+        </div>
+      </section>
+
+      <section id="view-claw-play" class="view view-hidden" aria-label="夾娃娃機台">
+        <header class="quiz-header claw-play-header">
+          <button type="button" class="btn-text" id="btn-claw-play-back">← 返回</button>
+          <span class="quiz-subject" id="claw-hud-level">夾娃娃</span>
+          <span class="quiz-progress" id="claw-hud-tries">剩餘</span>
+        </header>
+        <p class="claw-hud-goal" id="claw-hud-goal"></p>
+        <div class="claw-canvas-wrap" id="claw-canvas-wrap">
+          <canvas id="claw-canvas" aria-label="3D 夾娃娃機台"></canvas>
+        </div>
+        <p class="claw-msg" id="claw-msg"></p>
+        <div class="claw-controls">
+          <div class="claw-joystick" id="claw-joystick" aria-label="移動爪子">
+            <div class="claw-joystick-knob" id="claw-joystick-knob"></div>
+          </div>
+          <div class="claw-control-side">
+            <div class="claw-cam-row" role="group" aria-label="鏡頭">
+              <button type="button" class="claw-cam-btn claw-cam-active" data-claw-cam="iso">斜角</button>
+              <button type="button" class="claw-cam-btn" data-claw-cam="front">正面</button>
+              <button type="button" class="claw-cam-btn" data-claw-cam="side">側面</button>
+            </div>
+            <button type="button" class="btn btn-primary claw-grab-btn" id="btn-claw-grab">夾</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-claw-result" class="view view-hidden" aria-label="夾娃娃結算">
+        <header class="app-header">
+          <h2 class="result-title" id="claw-result-title">過關</h2>
+          <p class="gomoku-result-detail" id="claw-result-detail"></p>
+        </header>
+        <button type="button" class="btn btn-primary btn-block" id="btn-claw-next">下一關</button>
+        <button type="button" class="btn btn-secondary btn-block" id="btn-claw-retry">再玩本關</button>
+        <button type="button" class="btn btn-secondary btn-block" id="btn-claw-menu">回關卡</button>
+        <button type="button" class="btn btn-secondary btn-block" id="btn-claw-home">回首頁</button>
+      </section>
+
       <!-- 天空射擊：模式選單 -->
       <section id="view-sky-duo-menu" class="view view-hidden" aria-label="天空射擊">
         <header class="quiz-header">
@@ -3560,7 +3615,7 @@
         el.hidden = false;
         el.textContent = msg;
       };
-      import("./js/app.js?v=app-v47.01").catch((e) => {
+      import("./js/app.js?v=app-v47.07").catch((e) => {
         console.error(e);
         showLoadError(
           `程式載入失敗：${e.message || e}。請關閉分頁重開；若仍無效請到瀏覽器設定清除此網站快取。`,
