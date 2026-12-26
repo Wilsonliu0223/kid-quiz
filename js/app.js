@@ -9,7 +9,7 @@ import {
   formatEnExamTitle,
   dedupeEnExamLessons,
 } from "./exam-books.js";
-import { CONFIG } from "./config.site.js?v=config-v48.10";
+import { CONFIG } from "./config.site.js?v=config-v48.11";
 import {
   loadZhItems,
   loadEnItems,

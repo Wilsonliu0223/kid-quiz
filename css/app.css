@@ -209,9 +209,13 @@ body {
   margin-bottom: 0;
 }
 
+.home-zone-solo .card-claw {
+  border: 2px solid #e89bb8;
+}
+
 .card-claw {
   background: linear-gradient(160deg, #ffe3f0, #fff7fb);
-  border-color: #f3b4cc;
+  border: 2px solid #e89bb8;
 }
 .card-claw .card-title {
   color: #c23b6e;
