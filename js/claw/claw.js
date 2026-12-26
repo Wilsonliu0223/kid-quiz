@@ -3,14 +3,15 @@
  */
 import * as THREE from "three";
 import { getSelectedChild } from "../store.js";
-import { CLAW_LEVELS, clawLevelById } from "./levels.js?v=claw-v11";
+import { CLAW_LEVELS, clawLevelById } from "./levels.js?v=claw-v12";
 import { createPlush, plushRadius, KIND_NAME } from "./prizes.js?v=claw-v10";
 
 const $ = (sel) => document.querySelector(sel);
 
 const BOUNDS = { x: 0.92, z: 0.72 };
-const HOME = { x: -0.72, z: 0.58 };
-const CHUTE = { x: -0.72, z: 0.58 };
+const HOME = { x: -0.62, z: 0.42 };
+const CHUTE = { x: -0.62, z: 0.42 };
+const HOLE_HALF = 0.25;
 const FLOOR_Y = 0.02;
 const GANTRY_Y = 1.98;
 const CLAW_REST = 0.08;
@@ -91,7 +92,10 @@ function ensureRenderer() {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0x1b1430);
   camera = new THREE.PerspectiveCamera(52, 1, 0.1, 40);
@@ -149,15 +153,59 @@ function buildMachine() {
   clawFill.position.set(-0.4, 1.7, 1.1);
   scene.add(clawFill);
 
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.08, 1.9), mat(0xf3c6d8));
-  floor.position.y = -0.04;
-  floor.receiveShadow = true;
-  scene.add(floor);
+  const cabMat = mat(0xe85d8a, { roughness: 0.38 });
+  const cabParts = [
+    [2.34, 0.08, 1.94, 0, -0.76, 0],
+    [0.08, 0.68, 1.94, -1.13, -0.4, 0],
+    [0.08, 0.68, 1.94, 1.13, -0.4, 0],
+    [2.34, 0.68, 0.08, 0, -0.4, -0.93],
+    [2.34, 0.68, 0.08, 0, -0.4, 0.93],
+  ];
+  for (const [w, h, d, x, y, z] of cabParts) {
+    const part = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), cabMat);
+    part.position.set(x, y, z);
+    part.castShadow = true;
+    part.receiveShadow = true;
+    scene.add(part);
+  }
+  const prizeDoor = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.34, 0.04), mat(0x2a1a22, { roughness: 0.35, metalness: 0.2 }));
+  prizeDoor.position.set(CHUTE.x, -0.38, 0.98);
+  scene.add(prizeDoor);
+  const doorLip = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.04, 0.06), mat(0xf2c14e, { metalness: 0.45, roughness: 0.3 }));
+  doorLip.position.set(CHUTE.x, -0.18, 0.99);
+  scene.add(doorLip);
 
-  const pit = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.04, 1.62), mat(0xffe8f2));
-  pit.position.y = 0.0;
-  pit.receiveShadow = true;
-  scene.add(pit);
+  const hx0 = CHUTE.x - HOLE_HALF;
+  const hx1 = CHUTE.x + HOLE_HALF;
+  const hz0 = CHUTE.z - HOLE_HALF;
+  const hz1 = CHUTE.z + HOLE_HALF;
+  const floorMat = mat(0xf3c6d8, { roughness: 0.42 });
+  const floorBits = [
+    [1.15 - hx1, 0.08, 1.9, (hx1 + 1.15) / 2, -0.04, 0],
+    [hx0 + 1.15, 0.08, 1.9, (-1.15 + hx0) / 2, -0.04, 0],
+    [hx1 - hx0, 0.08, hz0 + 0.95, CHUTE.x, -0.04, (-0.95 + hz0) / 2],
+    [hx1 - hx0, 0.08, 0.95 - hz1, CHUTE.x, -0.04, (hz1 + 0.95) / 2],
+  ];
+  for (const [w, h, d, x, y, z] of floorBits) {
+    const bit = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), floorMat);
+    bit.position.set(x, y, z);
+    bit.receiveShadow = true;
+    scene.add(bit);
+  }
+
+  const deckMat = mat(0xffe8f2, { roughness: 0.48 });
+  const deckBits = [
+    [1.02 - hx1, 0.04, 1.62, (hx1 + 1.02) / 2, 0.0, 0],
+    [hx0 + 1.02, 0.04, 1.62, (-1.02 + hx0) / 2, 0.0, 0],
+    [hx1 - hx0, 0.04, hz0 + 0.81, CHUTE.x, 0.0, (-0.81 + hz0) / 2],
+    [hx1 - hx0, 0.04, 0.81 - hz1, CHUTE.x, 0.0, (hz1 + 0.81) / 2],
+  ];
+  for (const [w, h, d, x, y, z] of deckBits) {
+    const bit = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), deckMat);
+    bit.position.set(x, y, z);
+    bit.receiveShadow = true;
+    scene.add(bit);
+  }
 
   const glassMat = new THREE.MeshStandardMaterial({
     color: 0xbfe7ff,
@@ -171,6 +219,7 @@ function buildMachine() {
     [2.12, 2.12, 0.04, 0, 1.06, -0.84],
     [0.04, 2.12, 1.7, -1.06, 1.06, 0],
     [0.04, 2.12, 1.7, 1.06, 1.06, 0],
+    [2.12, 2.12, 0.03, 0, 1.06, 0.86],
   ];
   for (const [w, h, d, x, y, z] of walls) {
     const wall = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), glassMat);
@@ -204,31 +253,88 @@ function buildMachine() {
   roof.position.y = 2.18;
   scene.add(roof);
 
-  const chuteRim = new THREE.Mesh(
-    new THREE.BoxGeometry(0.62, 0.05, 0.62),
-    mat(0x8a4b32, { metalness: 0.18, roughness: 0.42 }),
+  const metal = mat(0xc5ccd6, { metalness: 0.72, roughness: 0.28 });
+  const rimH = 0.035;
+  const rimT = 0.045;
+  const rimOuter = HOLE_HALF * 2 + rimT * 2;
+  const rims = [
+    [rimOuter, rimH, rimT, CHUTE.x, 0.03, CHUTE.z - HOLE_HALF - rimT / 2],
+    [rimOuter, rimH, rimT, CHUTE.x, 0.03, CHUTE.z + HOLE_HALF + rimT / 2],
+    [rimT, rimH, HOLE_HALF * 2, CHUTE.x - HOLE_HALF - rimT / 2, 0.03, CHUTE.z],
+    [rimT, rimH, HOLE_HALF * 2, CHUTE.x + HOLE_HALF + rimT / 2, 0.03, CHUTE.z],
+  ];
+  for (const [w, h, d, x, y, z] of rims) {
+    const rim = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), metal);
+    rim.position.set(x, y, z);
+    rim.castShadow = true;
+    scene.add(rim);
+  }
+  const shaftDark = new THREE.MeshBasicMaterial({ color: 0x14100e });
+  const shaftLit = new THREE.MeshBasicMaterial({ color: 0x4a3b32 });
+  const shaftWalls = [
+    [HOLE_HALF * 2, 0.5, 0.02, CHUTE.x, -0.22, CHUTE.z - HOLE_HALF],
+    [HOLE_HALF * 2, 0.5, 0.02, CHUTE.x, -0.22, CHUTE.z + HOLE_HALF],
+    [0.02, 0.5, HOLE_HALF * 2, CHUTE.x - HOLE_HALF, -0.22, CHUTE.z],
+    [0.02, 0.5, HOLE_HALF * 2, CHUTE.x + HOLE_HALF, -0.22, CHUTE.z],
+  ];
+  shaftWalls.forEach(([w, h, d, x, y, z], i) => {
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), i < 2 ? shaftDark : shaftLit);
+    wall.position.set(x, y, z);
+    scene.add(wall);
+  });
+  const shaftFloor = new THREE.Mesh(
+    new THREE.BoxGeometry(HOLE_HALF * 2, 0.03, HOLE_HALF * 2),
+    new THREE.MeshBasicMaterial({ color: 0x050403 }),
   );
-  chuteRim.position.set(CHUTE.x, 0.03, CHUTE.z);
-  scene.add(chuteRim);
-  const hole = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.08, 0.46), mat(0x1a100c));
-  hole.position.set(CHUTE.x, 0.02, CHUTE.z);
-  scene.add(hole);
-  const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.28, 0.42), mat(0x120c0a));
-  shaft.position.set(CHUTE.x, -0.12, CHUTE.z);
-  scene.add(shaft);
+  shaftFloor.position.set(CHUTE.x, -0.48, CHUTE.z);
+  scene.add(shaftFloor);
+  const innerLip = new THREE.MeshBasicMaterial({ color: 0x0c0908 });
+  const lips = [
+    [HOLE_HALF * 2, 0.05, 0.018, CHUTE.x, -0.01, CHUTE.z - HOLE_HALF + 0.01],
+    [HOLE_HALF * 2, 0.05, 0.018, CHUTE.x, -0.01, CHUTE.z + HOLE_HALF - 0.01],
+    [0.018, 0.05, HOLE_HALF * 2, CHUTE.x - HOLE_HALF + 0.01, -0.01, CHUTE.z],
+    [0.018, 0.05, HOLE_HALF * 2, CHUTE.x + HOLE_HALF - 0.01, -0.01, CHUTE.z],
+  ];
+  for (const [w, h, d, x, y, z] of lips) {
+    const lip = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), innerLip);
+    lip.position.set(x, y, z);
+    scene.add(lip);
+  }
+  const flapPivot = new THREE.Group();
+  flapPivot.position.set(CHUTE.x, 0.012, CHUTE.z - HOLE_HALF);
   const flap = new THREE.Mesh(
-    new THREE.BoxGeometry(0.4, 0.012, 0.18),
-    mat(0xc9a27a, { roughness: 0.55 }),
+    new THREE.BoxGeometry(HOLE_HALF * 1.78, 0.008, HOLE_HALF * 1.72),
+    new THREE.MeshStandardMaterial({
+      color: 0xeaf7ff,
+      transparent: true,
+      opacity: 0.16,
+      roughness: 0.08,
+      metalness: 0.12,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
   );
-  flap.position.set(CHUTE.x, 0.055, CHUTE.z + 0.12);
-  flap.rotation.x = -0.55;
-  scene.add(flap);
-  machineChuteFlap = flap;
+  flap.position.z = HOLE_HALF;
+  flapPivot.add(flap);
+  scene.add(flapPivot);
+  machineChuteFlap = flapPivot;
 
-  const railX = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.04, 0.05), mat(0xd9dee8, { metalness: 0.4 }));
+  const railMat = mat(0xd9dee8, { metalness: 0.55, roughness: 0.28 });
+  for (const x of [-0.98, 0.98]) {
+    const railZ = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 1.72), railMat);
+    railZ.position.set(x, GANTRY_Y + 0.08, 0);
+    scene.add(railZ);
+  }
+  const railX = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.05, 0.06), railMat);
   railX.position.y = GANTRY_Y + 0.08;
   scene.add(railX);
   playRailX = railX;
+  const led = new THREE.Mesh(
+    new THREE.BoxGeometry(2.05, 0.03, 0.04),
+    new THREE.MeshStandardMaterial({ color: 0xfff1b0, emissive: 0xffd56a, emissiveIntensity: 1.4 }),
+  );
+  led.position.set(0, 2.1, 0.8);
+  scene.add(led);
 
   const trolley = new THREE.Group();
   const box = new THREE.Mesh(
@@ -372,6 +478,7 @@ function spawnLevel(level) {
     const r = plushRadius(spec.s || 1);
     const y = spec.y != null ? spec.y : FLOOR_Y;
     mesh.position.set(spec.x, y, spec.z);
+    mesh.rotation.y = (i * 0.9) % (Math.PI * 2);
     scene.add(mesh);
     return {
       id: i,
@@ -813,28 +920,30 @@ function releaseHeld(drop = true) {
   play.heldId = -1;
 }
 
-function holeRadius() {
-  return 0.23 * play.level.chuteWide;
+function holeHalf() {
+  return HOLE_HALF * Math.min(1.06, play.level.chuteWide) - 0.02;
+}
+
+function overHole(p) {
+  const half = holeHalf();
+  return Math.abs(p.x - CHUTE.x) < half && Math.abs(p.z - CHUTE.z) < half;
 }
 
 function inChute(p) {
-  return Math.hypot(p.x - CHUTE.x, p.z - CHUTE.z) < holeRadius() && p.y < 0.22;
+  return overHole(p) && p.y < 0.18;
 }
 
 function bumpChuteRim(p) {
+  const half = holeHalf();
   const dx = p.x - CHUTE.x;
   const dz = p.z - CHUTE.z;
-  const dist = Math.hypot(dx, dz) || 0.0001;
-  const hole = holeRadius();
-  const rim = hole + p.r * 0.55;
-  if (dist > hole && dist < rim && p.y < 0.18) {
-    const nx = dx / dist;
-    const nz = dz / dist;
-    p.x += nx * 0.02;
-    p.z += nz * 0.02;
-    p.vx += nx * 0.18;
-    p.vz += nz * 0.18;
-    if (machineChuteFlap) machineChuteFlap.rotation.x = -0.2;
+  const ax = Math.abs(dx);
+  const az = Math.abs(dz);
+  const rim = half + p.r * 0.42;
+  if (p.y < 0.16 && ax < rim && az < rim && (ax > half || az > half)) {
+    if (ax > az) p.vx += Math.sign(dx || 1) * 0.16;
+    else p.vz += Math.sign(dz || 1) * 0.16;
+    if (machineChuteFlap) machineChuteFlap.rotation.x = 0.85;
   }
 }
 
@@ -928,14 +1037,19 @@ function stepPhysics(dt) {
     p.vx *= 0.98;
     p.vz *= 0.98;
     bumpChuteRim(p);
-    const overHole = Math.hypot(p.x - CHUTE.x, p.z - CHUTE.z) < holeRadius();
-    if (!overHole && p.y < FLOOR_Y) {
+    const fallingIn = overHole(p);
+    if (fallingIn && machineChuteFlap) machineChuteFlap.rotation.x = 0.95;
+    if (!fallingIn && p.y < FLOOR_Y) {
       p.y = FLOOR_Y;
       p.vy *= -0.18;
       p.vx *= 0.82;
       p.vz *= 0.82;
     }
-    if (overHole && p.y < -0.18) {
+    if (fallingIn) {
+      p.mesh.rotation.x += dt * 2.4;
+      p.mesh.rotation.z += dt * 1.6;
+    }
+    if (fallingIn && p.y < -0.38) {
       p.gone = true;
       p.mesh.visible = false;
       if (prizeCounts(play.level, p)) {
@@ -1007,8 +1121,7 @@ function stepPhysics(dt) {
     if (p.gone) continue;
     p.x = THREE.MathUtils.clamp(p.x, -BOUNDS.x + 0.05, BOUNDS.x - 0.05);
     p.z = THREE.MathUtils.clamp(p.z, -BOUNDS.z + 0.05, BOUNDS.z - 0.05);
-    const overHoleEnd = Math.hypot(p.x - CHUTE.x, p.z - CHUTE.z) < holeRadius();
-    if (!overHoleEnd && p.y < FLOOR_Y) p.y = FLOOR_Y;
+    if (!overHole(p) && p.y < FLOOR_Y) p.y = FLOOR_Y;
     p.mesh.position.set(p.x, p.y, p.z);
     if (play.phase !== "drop" && play.phase !== "close") {
       p.squash += (1 - (p.squash || 1)) * Math.min(1, 7 * dt);
@@ -1066,7 +1179,7 @@ function stepClaw(dt) {
       play.heldDropped = true;
       releaseHeld(true);
     }
-    if (play.t > 1.55) {
+    if (play.t > 2.15) {
       settleDeliveries();
       play.heldDropped = false;
       if (!play.ended) setPhase("home");
@@ -1105,9 +1218,9 @@ function syncMachine() {
     f.rotation.x = play.open;
   });
   machine.aim.position.set(play.clawX, 0.03, play.clawZ);
-  machine.aim.visible = play.phase === "idle";
+  machine.aim.visible = play.phase === "idle" && !overHole({ x: play.clawX, z: play.clawZ });
   if (machineChuteFlap) {
-    machineChuteFlap.rotation.x += (-0.55 - machineChuteFlap.rotation.x) * 0.08;
+    machineChuteFlap.rotation.x += (0 - machineChuteFlap.rotation.x) * 0.08;
   }
 }
 
