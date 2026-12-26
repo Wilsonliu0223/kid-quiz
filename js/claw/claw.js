@@ -19,7 +19,9 @@ const CLAW_OPEN = 0.7;
 const CLAW_SHUT = 0.06;
 const CLAW_SCALE = 1.68;
 const FINGER_R = 0.046 * CLAW_SCALE;
+const FINGER_VIS_R = 0.066 * CLAW_SCALE;
 const HOLD_DROP = 0.34;
+const HOLD_INDENT = 0.026;
 const _fingerLocal = [
   [0, -0.07, 0.03],
   [0, -0.15, 0.07],
@@ -638,24 +640,36 @@ function onGrabAction() {
 
 function prizeSpheres(p) {
   const s = p.s;
+  const yaw = p.mesh?.rotation.y || 0;
+  const cy = Math.cos(yaw);
+  const sy = Math.sin(yaw);
+  const place = (lx, ly, lz, r, part) => ({
+    x: p.x + lx * cy + lz * sy,
+    y: p.y + ly,
+    z: p.z - lx * sy + lz * cy,
+    r,
+    part,
+  });
   const list = [
-    { x: p.x, y: p.y + 0.2 * s, z: p.z, r: 0.21 * s, part: "body" },
-    { x: p.x, y: p.y + 0.42 * s, z: p.z + 0.02 * s, r: 0.17 * s, part: "head" },
+    place(0, 0.2 * s, 0, 0.21 * s, "body"),
+    place(0, 0.42 * s, 0.02 * s, 0.17 * s, "head"),
+    place(-0.2 * s, 0.2 * s, 0.02 * s, 0.08 * s, "body"),
+    place(0.2 * s, 0.2 * s, 0.02 * s, 0.08 * s, "body"),
   ];
   if (p.kind === "rabbit") {
-    list.push({ x: p.x - 0.07 * s, y: p.y + 0.68 * s, z: p.z, r: 0.08 * s, part: "ear" });
-    list.push({ x: p.x + 0.07 * s, y: p.y + 0.68 * s, z: p.z, r: 0.08 * s, part: "ear" });
+    list.push(place(-0.07 * s, 0.68 * s, 0, 0.08 * s, "ear"));
+    list.push(place(0.07 * s, 0.68 * s, 0, 0.08 * s, "ear"));
   } else if (p.kind === "dog") {
-    list.push({ x: p.x - 0.16 * s, y: p.y + 0.4 * s, z: p.z, r: 0.07 * s, part: "ear" });
-    list.push({ x: p.x + 0.16 * s, y: p.y + 0.4 * s, z: p.z, r: 0.07 * s, part: "ear" });
+    list.push(place(-0.16 * s, 0.4 * s, 0, 0.07 * s, "ear"));
+    list.push(place(0.16 * s, 0.4 * s, 0, 0.07 * s, "ear"));
   } else {
-    list.push({ x: p.x - 0.13 * s, y: p.y + 0.55 * s, z: p.z, r: 0.075 * s, part: "ear" });
-    list.push({ x: p.x + 0.13 * s, y: p.y + 0.55 * s, z: p.z, r: 0.075 * s, part: "ear" });
+    list.push(place(-0.13 * s, 0.55 * s, 0, 0.075 * s, "ear"));
+    list.push(place(0.13 * s, 0.55 * s, 0, 0.075 * s, "ear"));
   }
   return list;
 }
 
-function fingerWorldPoints() {
+function fingerWorldPoints(radius = FINGER_R) {
   const pts = [];
   if (!machine) return pts;
   machine.claw.updateMatrixWorld(true);
@@ -663,10 +677,52 @@ function fingerWorldPoints() {
     for (const loc of _fingerLocal) {
       _v.set(loc[0], loc[1], loc[2]);
       finger.localToWorld(_v);
-      pts.push({ x: _v.x, y: _v.y, z: _v.z, r: FINGER_R, finger: fi });
+      pts.push({ x: _v.x, y: _v.y, z: _v.z, r: radius, finger: fi });
     }
   });
   return pts;
+}
+
+function separatePrizeFromClaw(p, indent = HOLD_INDENT, held = false) {
+  const samples = fingerWorldPoints(FINGER_VIS_R);
+  for (let iter = 0; iter < 3; iter++) {
+    let down = 0;
+    const hubY = play.clawY - 0.04;
+    for (const sph of prizeSpheres(p)) {
+      if (sph.part === "ear") continue;
+      const dx = sph.x - play.clawX;
+      const dy = sph.y - hubY;
+      const dz = sph.z - play.clawZ;
+      const dist = Math.hypot(dx, dy, dz) || 0.0001;
+      const min = sph.r + HUB_R * 0.82;
+      if (dist < min) down = Math.max(down, min - dist);
+    }
+    for (const s of samples) {
+      for (const sph of prizeSpheres(p)) {
+        const dx = sph.x - s.x;
+        const dy = sph.y - s.y;
+        const dz = sph.z - s.z;
+        const dist = Math.hypot(dx, dy, dz) || 0.0001;
+        const min = sph.r + s.r - indent;
+        if (dist >= min) continue;
+        const push = min - dist;
+        if (held) {
+          down = Math.max(down, push * 0.85);
+        } else {
+          p.x += (dx / dist) * push * 0.62;
+          p.y += (dy / dist) * push * 0.28;
+          p.z += (dz / dist) * push * 0.62;
+        }
+      }
+    }
+    if (held) {
+      if (down > 0) p.holdSink = Math.min(0.1, (p.holdSink || 0) + Math.min(0.02, down));
+      p.x += (play.clawX - p.x) * 0.45;
+      p.z += (play.clawZ - p.z) * 0.45;
+    } else if (down > 0) {
+      p.y -= Math.min(0.05, down);
+    }
+  }
 }
 
 function tipMinY() {
@@ -707,7 +763,7 @@ function restClawOnPrize(p, sph, holdClaw = true) {
 }
 
 function liftClawClearOfPrizes() {
-  const samples = fingerWorldPoints();
+  const samples = fingerWorldPoints(FINGER_VIS_R);
   let lift = 0;
   const hubY = play.clawY - 0.05;
   for (const p of play.prizes) {
@@ -785,7 +841,7 @@ function applyPlushShape(p) {
 }
 
 function collideDrop() {
-  const samples = fingerWorldPoints();
+  const samples = fingerWorldPoints(FINGER_VIS_R);
   let blocked = false;
   let fingerLift = 0;
   for (const p of play.prizes) {
@@ -818,6 +874,10 @@ function collideDrop() {
     }
   }
   if (fingerLift > 0) play.clawY += fingerLift;
+  for (const p of play.prizes) {
+    if (p.gone || p.held) continue;
+    separatePrizeFromClaw(p, 0.02);
+  }
   if (blocked) syncMachine();
   return blocked;
 }
@@ -832,7 +892,11 @@ function collideClawPrizes() {
     return;
   }
   for (const p of play.prizes) {
-    if (p.gone || p.held) continue;
+    if (p.gone) continue;
+    if (p.held) {
+      separatePrizeFromClaw(p, HOLD_INDENT, true);
+      continue;
+    }
     if (play.phase !== "close") {
       p.fingerHits = [false, false, false];
       p.contactDepth = [0, 0, 0];
@@ -853,8 +917,8 @@ function collideClawPrizes() {
         const nx = dx / dist;
         const nz = dz / dist;
         if (play.phase === "close") {
-          p.x += nx * push * 0.015;
-          p.z += nz * push * 0.015;
+          p.x += nx * push * 0.22;
+          p.z += nz * push * 0.22;
         } else {
           p.x += nx * push * 0.18;
           p.z += nz * push * 0.18;
@@ -870,6 +934,7 @@ function collideClawPrizes() {
       p.vx *= 0.72;
       p.vz *= 0.72;
     }
+    if (play.phase === "close") separatePrizeFromClaw(p, 0.018);
   }
 }
 
@@ -1010,7 +1075,7 @@ function stepPhysics(dt) {
       const follow = firm ? 8 : 4.4;
       p.x += (play.clawX - p.x) * Math.min(1, follow * dt);
       p.z += (play.clawZ - p.z) * Math.min(1, follow * dt);
-      const hang = HOLD_DROP + (firm ? 0 : 0.06) + 0.48 * p.s;
+      const hang = HOLD_DROP + (firm ? 0 : 0.06) + 0.48 * p.s + (p.holdSink || 0);
       p.y += (play.clawY - hang - p.y) * Math.min(1, follow * dt);
       const swing = Math.hypot(play.hangVX, play.hangVZ);
       const decay =
@@ -1023,8 +1088,9 @@ function stepPhysics(dt) {
       } else if (play.phase === "toChute" && (play.holdKind === "loose" || play.grip < 0.5) && (swing > 0.12 || play.grip < 0.42)) {
         dropHeld("移動時晃掉了，要夾更深才穩。");
       } else {
+        separatePrizeFromClaw(p, HOLD_INDENT, true);
         p.mesh.position.set(p.x, p.y, p.z);
-        p.mesh.rotation.y += dt * (firm ? 0.6 : 1.4);
+        p.mesh.rotation.y += dt * (firm ? 0.35 : 0.8);
         p.mesh.rotation.z = firm ? 0 : Math.sin(play.t * 7) * 0.12;
         applyPlushShape(p);
         continue;
