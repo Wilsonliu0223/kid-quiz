@@ -3,8 +3,8 @@
  */
 import * as THREE from "three";
 import { getSelectedChild } from "../store.js";
-import { CLAW_LEVELS, clawLevelById } from "./levels.js?v=claw-v8";
-import { createPlush, plushRadius, KIND_NAME } from "./prizes.js?v=claw-v8";
+import { CLAW_LEVELS, clawLevelById } from "./levels.js?v=claw-v9";
+import { createPlush, plushRadius, KIND_NAME } from "./prizes.js?v=claw-v9";
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -13,14 +13,15 @@ const HOME = { x: -0.72, z: 0.58 };
 const CHUTE = { x: -0.72, z: 0.58 };
 const FLOOR_Y = 0.02;
 const GANTRY_Y = 1.42;
-const CLAW_OPEN = 0.62;
-const CLAW_SHUT = 0.05;
-const FINGER_R = 0.034;
+const CLAW_OPEN = 0.5;
+const CLAW_SHUT = 0.08;
+const FINGER_R = 0.05;
 const _fingerLocal = [
-  [0, -0.07, 0],
-  [0, -0.15, 0.01],
-  [0, -0.23, 0.03],
-  [0, -0.30, 0.055],
+  [0, -0.08, 0.03],
+  [0, -0.17, 0.055],
+  [0, -0.26, 0.09],
+  [0, -0.34, 0.04],
+  [0, -0.37, 0.012],
 ];
 const _v = new THREE.Vector3();
 
@@ -107,7 +108,16 @@ function buildMachine() {
   dir.castShadow = true;
   dir.shadow.mapSize.set(1024, 1024);
   scene.add(dir);
-  scene.add(new THREE.AmbientLight(0xffe6f2, 0.25));
+  scene.add(new THREE.AmbientLight(0xffe6f2, 0.28));
+  const fill = new THREE.DirectionalLight(0xdde7ff, 0.55);
+  fill.position.set(-2.4, 2.2, -1.6);
+  scene.add(fill);
+  const clawLight = new THREE.PointLight(0xfff4dd, 1.15, 3.6);
+  clawLight.position.set(0.2, 1.45, 0.85);
+  scene.add(clawLight);
+  const clawFill = new THREE.PointLight(0xd8e8ff, 0.7, 2.8);
+  clawFill.position.set(-0.4, 1.2, 1.1);
+  scene.add(clawFill);
 
   const floor = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.08, 1.9), mat(0xf3c6d8));
   floor.position.y = -0.04;
@@ -181,34 +191,75 @@ function buildMachine() {
   trolley.add(box);
   scene.add(trolley);
 
-  const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 8), mat(0xeeeeee));
+  const cable = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.016, 0.016, 1, 12),
+    mat(0xf2f4f8, { metalness: 0.35, roughness: 0.35 }),
+  );
   scene.add(cable);
 
   const claw = new THREE.Group();
-  const metal = mat(0xd5dbe6, { metalness: 0.78, roughness: 0.24 });
-  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.068, 0.07, 16), metal);
-  claw.add(hub);
+  const chrome = new THREE.MeshPhongMaterial({
+    color: 0xf4f7fc,
+    specular: 0xffffff,
+    shininess: 96,
+  });
+  const steel = new THREE.MeshPhongMaterial({
+    color: 0xc5cedb,
+    specular: 0xe8eef6,
+    shininess: 70,
+  });
+  const rubber = new THREE.MeshPhongMaterial({
+    color: 0xff6f9c,
+    specular: 0x662244,
+    shininess: 22,
+  });
+  const housing = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.092, 0.1, 24), chrome);
+  housing.castShadow = true;
+  claw.add(housing);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.058, 18, 14), steel);
+  cap.position.y = 0.055;
+  cap.castShadow = true;
+  claw.add(cap);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.086, 0.012, 10, 24), steel);
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = -0.02;
+  claw.add(ring);
+
   const fingers = [];
+  const prongCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0.0, 0.02),
+    new THREE.Vector3(0, -0.08, 0.03),
+    new THREE.Vector3(0, -0.17, 0.055),
+    new THREE.Vector3(0, -0.26, 0.09),
+    new THREE.Vector3(0, -0.34, 0.04),
+    new THREE.Vector3(0, -0.375, 0.012),
+  ]);
   for (let i = 0; i < 3; i++) {
     const finger = new THREE.Group();
-    const upper = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.15, 0.022), metal);
-    upper.position.y = -0.075;
-    finger.add(upper);
-    const joint = new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 8), metal);
-    joint.position.y = -0.15;
-    finger.add(joint);
-    const lower = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.13, 0.02), metal);
-    lower.position.set(0, -0.22, 0.018);
-    lower.rotation.x = 0.38;
-    finger.add(lower);
-    const hook = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.065, 0.048), mat(0xff8fb3, { metalness: 0.2, roughness: 0.4 }));
-    hook.position.set(0, -0.295, 0.052);
-    hook.rotation.x = 0.95;
-    finger.add(hook);
-    finger.rotation.y = (i * Math.PI * 2) / 3;
+    const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.055, 12), steel);
+    pin.rotation.z = Math.PI / 2;
+    pin.castShadow = true;
+    finger.add(pin);
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(prongCurve, 28, 0.034, 16, false), chrome);
+    tube.castShadow = true;
+    tube.receiveShadow = true;
+    finger.add(tube);
+    const ridge = new THREE.Mesh(new THREE.TubeGeometry(prongCurve, 28, 0.013, 10, false), steel);
+    ridge.position.z = 0.014;
+    finger.add(ridge);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.038, 16, 12), rubber);
+    tip.position.set(0, -0.375, 0.012);
+    tip.castShadow = true;
+    finger.add(tip);
+    const pad = new THREE.Mesh(new THREE.SphereGeometry(0.026, 12, 10), rubber);
+    pad.scale.set(1.2, 0.72, 0.9);
+    pad.position.set(0, -0.33, 0.058);
+    finger.add(pad);
+    finger.rotation.y = (i * Math.PI * 2) / 3 + Math.PI / 6;
     claw.add(finger);
     fingers.push(finger);
   }
+  claw.scale.setScalar(1.55);
   scene.add(claw);
 
   const aim = new THREE.Mesh(
@@ -230,10 +281,10 @@ let playRailX = null;
 function setCam() {
   if (!camera) return;
   const portrait = camera.aspect < 0.85;
-  if (camMode === "front") camera.position.set(0, portrait ? 2.05 : 1.7, portrait ? 3.7 : 3.15);
-  else if (camMode === "side") camera.position.set(portrait ? 3.7 : 3.15, portrait ? 2.0 : 1.7, 0.08);
-  else camera.position.set(portrait ? 2.35 : 2.05, portrait ? 3.15 : 2.75, portrait ? 2.85 : 2.45);
-  camera.lookAt(0, 0.38, 0);
+  if (camMode === "front") camera.position.set(0, portrait ? 1.85 : 1.55, portrait ? 3.15 : 2.7);
+  else if (camMode === "side") camera.position.set(portrait ? 3.2 : 2.75, portrait ? 1.8 : 1.5, 0.08);
+  else camera.position.set(portrait ? 2.05 : 1.8, portrait ? 2.7 : 2.35, portrait ? 2.45 : 2.1);
+  camera.lookAt(0, 0.42, 0);
 }
 
 function resize() {
@@ -364,8 +415,8 @@ function tryGrab() {
 function prizeSpheres(p) {
   const s = p.s;
   return [
-    { x: p.x, y: p.y + 0.2 * s, z: p.z, r: 0.19 * s },
-    { x: p.x, y: p.y + 0.42 * s, z: p.z + 0.02 * s, r: 0.155 * s },
+    { x: p.x, y: p.y + 0.2 * s, z: p.z, r: 0.21 * s },
+    { x: p.x, y: p.y + 0.42 * s, z: p.z + 0.02 * s, r: 0.17 * s },
   ];
 }
 
@@ -400,7 +451,7 @@ function collideClawPrizes() {
   const pad = 0.018 * play.level.strength;
   for (const p of play.prizes) {
     if (p.gone || p.held) continue;
-    p.fingerHits = [false, false, false];
+    if (play.phase !== "close") p.fingerHits = [false, false, false];
     const spheres = prizeSpheres(p);
     for (const s of samples) {
       for (const sph of spheres) {
@@ -415,19 +466,21 @@ function collideClawPrizes() {
         const nx = dx / dist;
         const ny = dy / dist;
         const nz = dz / dist;
-        const shove = play.phase === "close" ? 0.28 : 0.5;
+        const closing = play.phase === "close";
+        const shove = closing ? 0.22 : 0.1;
         p.x += nx * push * shove;
         p.z += nz * push * shove;
-        if (ny > 0) p.y += ny * push * 0.12;
-        p.vx += nx * push * (play.phase === "close" ? 2.2 : 4.5);
-        p.vz += nz * push * (play.phase === "close" ? 2.2 : 4.5);
-        if (ny > 0.15) p.vy += ny * push * 1.4;
+        if (ny > 0) p.y += ny * push * 0.08;
+        p.vx += nx * push * (closing ? 1.1 : 0.55);
+        p.vz += nz * push * (closing ? 1.1 : 0.55);
+        if (ny > 0.15) p.vy += ny * push * 0.6;
       }
     }
     const hits = p.fingerHits.filter(Boolean).length;
-    if (play.phase === "close" && hits >= 2) {
-      p.x += (play.clawX - p.x) * 0.18;
-      p.z += (play.clawZ - p.z) * 0.18;
+    if (play.phase === "close" && hits >= 1) {
+      const pull = hits >= 2 ? 0.22 : 0.1;
+      p.x += (play.clawX - p.x) * pull;
+      p.z += (play.clawZ - p.z) * pull;
     }
   }
 }
@@ -442,7 +495,7 @@ function findGrabTarget() {
     const d = Math.hypot(p.x - play.clawX, p.z - play.clawZ);
     const wrapped = play.clawY < p.y + 0.58 * p.s + 0.22;
     if (hits >= 1 && wrapped) hooked = hooked || p;
-    if (hits >= 2 && wrapped && d < 0.28) {
+    if (hits >= 2 && wrapped && d < 0.32) {
       const score = hits * 2 - d;
       if (score > bestScore) {
         best = p;
@@ -536,7 +589,7 @@ function stepPhysics(dt) {
       const follow = 10;
       p.x += (play.clawX - p.x) * Math.min(1, follow * dt);
       p.z += (play.clawZ - p.z) * Math.min(1, follow * dt);
-      p.y += (play.clawY - 0.34 * p.s - p.y) * Math.min(1, follow * dt);
+      p.y += (play.clawY - 0.4 * p.s - p.y) * Math.min(1, follow * dt);
       p.mesh.position.set(p.x, p.y, p.z);
       p.mesh.rotation.y += dt * 0.6;
       continue;
@@ -614,8 +667,8 @@ function stepClaw(dt) {
     play.open = CLAW_OPEN;
     syncMachine();
     const tipY = machine ? tipMinY() : play.clawY - 0.28;
-    if (tipY <= 0.085 || play.clawY <= 0.22 || play.t > 1.85) {
-      play.clawY = Math.max(play.clawY, 0.22);
+    if (tipY <= 0.055 || play.clawY <= 0.28 || play.t > 2.1) {
+      play.clawY = Math.max(play.clawY, 0.28);
       resetFingerHits();
       setPhase("close");
     }
