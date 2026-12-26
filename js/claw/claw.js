@@ -699,7 +699,7 @@ function prizeUnderClaw() {
 }
 
 function gripOpenFor(p) {
-  return THREE.MathUtils.clamp(0.15 + 0.11 * p.s, 0.18, 0.34);
+  return THREE.MathUtils.clamp(0.12 + 0.08 * p.s, 0.18, 0.26);
 }
 
 function holdHang(p) {
@@ -1189,7 +1189,7 @@ function stepPhysics(dt) {
       play.grip = hit.wrap;
       play.holdKind = hit.kind;
       play.slip = hit.d;
-      play.holdOpen = THREE.MathUtils.clamp(Math.min(play.open, gripOpenFor(hit.prize) * 0.42), 0.1, 0.15);
+      play.holdOpen = THREE.MathUtils.clamp(gripOpenFor(hit.prize), 0.18, 0.26);
       beep(520, 0.07);
       $("#claw-msg").textContent =
         hit.kind === "firm"
@@ -1242,19 +1242,15 @@ function stepClaw(dt) {
   } else if (play.phase === "close") {
     const near = prizeUnderClaw();
     let target = CLAW_SHUT;
-    if (near) {
-      const hits = (near.fingerHits || []).filter(Boolean).length;
-      const depth = Math.max(0, ...(near.contactDepth || [0]));
-      target = hits >= 2 && depth > 0.01
-        ? Math.max(0.1, gripOpenFor(near) * 0.42)
-        : Math.max(CLAW_SHUT, gripOpenFor(near) * 0.55);
-    }
+    if (near) target = gripOpenFor(near);
     play.open = THREE.MathUtils.lerp(play.open, target, 1 - Math.exp(-6.2 * dt));
     clampClawAboveFloor();
   } else if (play.phase === "lift") {
-    if (play.heldId >= 0) {
-      play.open = THREE.MathUtils.lerp(play.open, play.holdOpen || 0.22, 1 - Math.exp(-8 * dt));
-    }
+    play.open = THREE.MathUtils.lerp(
+      play.open,
+      play.heldId >= 0 ? play.holdOpen || 0.28 : CLAW_SHUT,
+      1 - Math.exp(-8 * dt),
+    );
     play.clawY += 0.9 * dt;
     if (play.clawY >= restClawY()) {
       play.clawY = restClawY();
