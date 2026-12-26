@@ -1,9 +1,9 @@
 /**
- * 3D 夾娃娃：單人闖關 1～4。
+ * 3D 夾娃娃：單人闖關 1～12。
  */
 import * as THREE from "three";
 import { getSelectedChild } from "../store.js";
-import { CLAW_LEVELS, clawLevelById } from "./levels.js?v=claw-v12";
+import { CLAW_LEVELS, CLAW_LEVEL_COUNT, clawLevelById } from "./levels.js?v=claw-v13";
 import { createPlush, plushRadius, KIND_NAME } from "./prizes.js?v=claw-v10";
 
 const $ = (sel) => document.querySelector(sel);
@@ -1076,7 +1076,7 @@ function finishLevel(won) {
     const prog = loadProgress();
     const prev = Number(prog.stars[play.level.id] || 0);
     prog.stars[play.level.id] = Math.max(prev, stars);
-    prog.unlocked = Math.max(prog.unlocked, Math.min(4, play.level.id + 1));
+    prog.unlocked = Math.max(prog.unlocked, Math.min(CLAW_LEVEL_COUNT, play.level.id + 1));
     saveProgress(prog);
   }
   $("#claw-result-title").textContent = won ? "過關！" : "再試一次";
@@ -1084,7 +1084,7 @@ function finishLevel(won) {
     ? `${play.level.name} · ${stars} 星 · 夾到 ${play.got} 隻`
     : `${play.level.goal}。還差一點，調整對準再夾。`;
   const nextBtn = $("#btn-claw-next");
-  if (nextBtn) nextBtn.hidden = !(won && play.level.id < 4);
+  if (nextBtn) nextBtn.hidden = !(won && play.level.id < CLAW_LEVEL_COUNT);
   stopLoop();
   deps.showView("clawResult");
 }
@@ -1491,7 +1491,7 @@ export function initClaw(options) {
     if (play) startLevel(play.level.id);
   });
   $("#btn-claw-next")?.addEventListener("click", () => {
-    if (play) startLevel(Math.min(4, play.level.id + 1));
+    if (play) startLevel(Math.min(CLAW_LEVEL_COUNT, play.level.id + 1));
   });
   $("#btn-claw-menu")?.addEventListener("click", () => openClawMenu());
   $("#btn-claw-home")?.addEventListener("click", () => {
