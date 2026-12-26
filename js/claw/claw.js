@@ -12,10 +12,13 @@ const BOUNDS = { x: 0.92, z: 0.72 };
 const HOME = { x: -0.72, z: 0.58 };
 const CHUTE = { x: -0.72, z: 0.58 };
 const FLOOR_Y = 0.02;
-const GANTRY_Y = 1.42;
-const CLAW_OPEN = 0.78;
-const CLAW_SHUT = 0.1;
-const FINGER_R = 0.052;
+const GANTRY_Y = 1.98;
+const CLAW_REST = 0.08;
+const CLAW_OPEN = 0.7;
+const CLAW_SHUT = 0.06;
+const CLAW_SCALE = 1.68;
+const FINGER_R = 0.046 * CLAW_SCALE;
+const HOLD_DROP = 0.34;
 const _fingerLocal = [
   [0, -0.07, 0.03],
   [0, -0.15, 0.07],
@@ -139,11 +142,11 @@ function buildMachine() {
   const fill = new THREE.DirectionalLight(0xdde7ff, 0.55);
   fill.position.set(-2.4, 2.2, -1.6);
   scene.add(fill);
-  const clawLight = new THREE.PointLight(0xfff4dd, 1.15, 3.6);
-  clawLight.position.set(0.2, 1.45, 0.85);
+  const clawLight = new THREE.PointLight(0xfff4dd, 1.15, 4.2);
+  clawLight.position.set(0.2, 2.05, 0.85);
   scene.add(clawLight);
-  const clawFill = new THREE.PointLight(0xd8e8ff, 0.7, 2.8);
-  clawFill.position.set(-0.4, 1.2, 1.1);
+  const clawFill = new THREE.PointLight(0xd8e8ff, 0.7, 3.4);
+  clawFill.position.set(-0.4, 1.7, 1.1);
   scene.add(clawFill);
 
   const floor = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.08, 1.9), mat(0xf3c6d8));
@@ -165,9 +168,9 @@ function buildMachine() {
     side: THREE.DoubleSide,
   });
   const walls = [
-    [2.12, 1.55, 0.04, 0, 0.78, -0.84],
-    [0.04, 1.55, 1.7, -1.06, 0.78, 0],
-    [0.04, 1.55, 1.7, 1.06, 0.78, 0],
+    [2.12, 2.12, 0.04, 0, 1.06, -0.84],
+    [0.04, 2.12, 1.7, -1.06, 1.06, 0],
+    [0.04, 2.12, 1.7, 1.06, 1.06, 0],
   ];
   for (const [w, h, d, x, y, z] of walls) {
     const wall = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), glassMat);
@@ -177,13 +180,13 @@ function buildMachine() {
 
   const frame = mat(0xff7aa2);
   const posts = [
-    [-1.08, 0.78, -0.86],
-    [1.08, 0.78, -0.86],
-    [-1.08, 0.78, 0.86],
-    [1.08, 0.78, 0.86],
+    [-1.08, 1.08, -0.86],
+    [1.08, 1.08, -0.86],
+    [-1.08, 1.08, 0.86],
+    [1.08, 1.08, 0.86],
   ];
   for (const [x, y, z] of posts) {
-    const p = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.56, 0.08), frame);
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.16, 0.08), frame);
     p.position.set(x, y, z);
     scene.add(p);
   }
@@ -198,7 +201,7 @@ function buildMachine() {
       side: THREE.DoubleSide,
     }),
   );
-  roof.position.y = 1.58;
+  roof.position.y = 2.18;
   scene.add(roof);
 
   const chute = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.5), mat(0x6b3a2a));
@@ -271,6 +274,8 @@ function buildMachine() {
 
   const fingers = [];
   for (let i = 0; i < 3; i++) {
+    const mount = new THREE.Group();
+    mount.rotation.y = (i * Math.PI * 2) / 3;
     const finger = new THREE.Group();
     const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.046, 12), steel);
     pin.rotation.z = Math.PI / 2;
@@ -290,11 +295,12 @@ function buildMachine() {
     tip.position.set(0, -0.392, 0.02);
     tip.castShadow = true;
     finger.add(tip);
-    finger.rotation.y = (i * Math.PI * 2) / 3;
-    claw.add(finger);
+    finger.rotation.x = CLAW_OPEN;
+    mount.add(finger);
+    claw.add(mount);
     fingers.push(finger);
   }
-  claw.scale.setScalar(1.68);
+  claw.scale.setScalar(CLAW_SCALE);
   scene.add(claw);
 
   const aim = new THREE.Mesh(
@@ -316,10 +322,10 @@ let playRailX = null;
 function setCam() {
   if (!camera) return;
   const portrait = camera.aspect < 0.85;
-  if (camMode === "front") camera.position.set(0, portrait ? 1.85 : 1.55, portrait ? 3.15 : 2.7);
-  else if (camMode === "side") camera.position.set(portrait ? 3.2 : 2.75, portrait ? 1.8 : 1.5, 0.08);
-  else camera.position.set(portrait ? 2.05 : 1.8, portrait ? 2.7 : 2.35, portrait ? 2.45 : 2.1);
-  camera.lookAt(0, 0.42, 0);
+  if (camMode === "front") camera.position.set(0, portrait ? 2.2 : 1.95, portrait ? 3.4 : 2.95);
+  else if (camMode === "side") camera.position.set(portrait ? 3.35 : 2.9, portrait ? 2.1 : 1.85, 0.08);
+  else camera.position.set(portrait ? 2.2 : 1.95, portrait ? 2.95 : 2.65, portrait ? 2.55 : 2.25);
+  camera.lookAt(0, 0.7, 0);
 }
 
 function resize() {
@@ -386,7 +392,7 @@ function spawnLevel(level) {
     trolleyZ: HOME.z,
     clawX: HOME.x,
     clawZ: HOME.z,
-    clawY: GANTRY_Y - 0.18,
+    clawY: GANTRY_Y - CLAW_REST,
     hangVX: 0,
     hangVZ: 0,
     dropVy: 0,
@@ -506,10 +512,21 @@ function onGrabAction() {
 
 function prizeSpheres(p) {
   const s = p.s;
-  return [
+  const list = [
     { x: p.x, y: p.y + 0.2 * s, z: p.z, r: 0.21 * s },
     { x: p.x, y: p.y + 0.42 * s, z: p.z + 0.02 * s, r: 0.17 * s },
   ];
+  if (p.kind === "rabbit") {
+    list.push({ x: p.x - 0.07 * s, y: p.y + 0.68 * s, z: p.z, r: 0.08 * s });
+    list.push({ x: p.x + 0.07 * s, y: p.y + 0.68 * s, z: p.z, r: 0.08 * s });
+  } else if (p.kind === "dog") {
+    list.push({ x: p.x - 0.16 * s, y: p.y + 0.4 * s, z: p.z, r: 0.07 * s });
+    list.push({ x: p.x + 0.16 * s, y: p.y + 0.4 * s, z: p.z, r: 0.07 * s });
+  } else {
+    list.push({ x: p.x - 0.13 * s, y: p.y + 0.55 * s, z: p.z, r: 0.075 * s });
+    list.push({ x: p.x + 0.13 * s, y: p.y + 0.55 * s, z: p.z, r: 0.075 * s });
+  }
+  return list;
 }
 
 function fingerWorldPoints() {
@@ -533,6 +550,18 @@ function tipMinY() {
   return min;
 }
 
+function clampClawAboveFloor() {
+  if (!machine || !play) return;
+  syncMachine();
+  const tipY = tipMinY();
+  const minTip = FLOOR_Y + FINGER_R * 0.35;
+  if (tipY < minTip) play.clawY += minTip - tipY;
+}
+
+function restClawY() {
+  return GANTRY_Y - CLAW_REST;
+}
+
 function restClawOnPrize(p, sph, holdClaw = true) {
   const hubY = play.clawY - 0.05;
   const dx = sph.x - play.clawX;
@@ -541,16 +570,38 @@ function restClawOnPrize(p, sph, holdClaw = true) {
   const dist = Math.hypot(dx, dy, dz) || 0.0001;
   const min = sph.r + HUB_R;
   if (dist >= min) return false;
-  if (hubY < sph.y - sph.r * 0.15) return false;
   const overlap = min - dist;
-  if (holdClaw) play.clawY += overlap;
-  const yieldY = overlap * 0.55;
-  p.y = Math.max(p.held ? p.y : FLOOR_Y, p.y - yieldY);
-  if (p.y < FLOOR_Y) p.y = FLOOR_Y;
-  p.vy = Math.min(p.vy, -0.12);
+  if (holdClaw) {
+    const restHub = sph.y + sph.r + HUB_R * 0.2;
+    play.clawY += Math.max(overlap, restHub - hubY);
+  }
   p.press = Math.max(p.press || 0, overlap);
-  p.squash = Math.max(0.62, (p.squash || 1) - overlap * 1.7);
+  p.squash = Math.max(0.72, (p.squash || 1) - overlap * 0.85);
   return true;
+}
+
+function liftClawClearOfPrizes() {
+  const samples = fingerWorldPoints();
+  let lift = 0;
+  const hubY = play.clawY - 0.05;
+  for (const p of play.prizes) {
+    if (p.gone || p.held) continue;
+    for (const sph of prizeSpheres(p)) {
+      const hubDist = Math.hypot(sph.x - play.clawX, sph.y - hubY, sph.z - play.clawZ) || 0.0001;
+      const hubMin = sph.r + HUB_R;
+      if (hubDist < hubMin) lift = Math.max(lift, hubMin - hubDist);
+      for (const s of samples) {
+        const dist = Math.hypot(sph.x - s.x, sph.y - s.y, sph.z - s.z) || 0.0001;
+        const min = sph.r + s.r;
+        if (dist < min) lift = Math.max(lift, min - dist);
+      }
+    }
+  }
+  if (lift > 0) {
+    play.clawY = Math.min(restClawY(), play.clawY + lift);
+    return true;
+  }
+  return false;
 }
 
 function noteFingerHit(p, finger, push) {
@@ -593,6 +644,7 @@ function applyPlushShape(p) {
 function collideDrop() {
   const samples = fingerWorldPoints();
   let blocked = false;
+  let fingerLift = 0;
   for (const p of play.prizes) {
     if (p.gone || p.held) continue;
     p.fingerHits = [false, false, false];
@@ -610,10 +662,16 @@ function collideDrop() {
         if (dist >= min) continue;
         const push = min - dist;
         noteFingerHit(p, s.finger, push);
-        if (dy / dist > 0.1) p.y = Math.max(FLOOR_Y, p.y - push * 0.1);
+        const nx = dx / dist;
+        const nz = dz / dist;
+        p.x += nx * push * 0.06;
+        p.z += nz * push * 0.06;
+        fingerLift = Math.max(fingerLift, push);
+        blocked = true;
       }
     }
   }
+  if (fingerLift > 0) play.clawY += fingerLift;
   if (blocked) syncMachine();
   return blocked;
 }
@@ -621,7 +679,12 @@ function collideDrop() {
 function collideClawPrizes() {
   const samples = fingerWorldPoints();
   if (!samples.length) return;
-  const pad = 0.03 * play.level.strength;
+  const pad = 0.02 * play.level.strength;
+  const hover = play.phase === "idle" || play.phase === "home" || play.phase === "reset" || play.phase === "open";
+  if (hover) {
+    liftClawClearOfPrizes();
+    return;
+  }
   for (const p of play.prizes) {
     if (p.gone || p.held) continue;
     if (play.phase !== "close") {
@@ -629,7 +692,7 @@ function collideClawPrizes() {
       p.contactDepth = [0, 0, 0];
     }
     const spheres = prizeSpheres(p);
-    for (const sph of spheres) restClawOnPrize(p, sph, false);
+    for (const sph of spheres) restClawOnPrize(p, sph, play.phase === "lift" || play.phase === "toChute");
     for (const s of samples) {
       for (const sph of spheres) {
         const dx = sph.x - s.x;
@@ -641,15 +704,15 @@ function collideClawPrizes() {
         const push = min - dist;
         noteFingerHit(p, s.finger, push);
         const nx = dx / dist;
-        const ny = dy / dist;
         const nz = dz / dist;
-        if (play.phase === "close" || play.phase === "lift") {
-          const slide = play.phase === "close" ? 0.02 : 0.025;
-          p.x += nx * push * slide;
-          p.z += nz * push * slide;
-          if (ny > 0) p.y += ny * push * 0.03;
-          p.vx += nx * push * 0.1;
-          p.vz += nz * push * 0.1;
+        if (play.phase === "close") {
+          p.x += nx * push * 0.015;
+          p.z += nz * push * 0.015;
+        } else {
+          p.x += nx * push * 0.18;
+          p.z += nz * push * 0.18;
+          p.vx += nx * push * 0.03;
+          p.vz += nz * push * 0.03;
         }
       }
     }
@@ -671,7 +734,7 @@ function findGrabTarget() {
     if (p.gone || p.held) continue;
     const hits = p.fingerHits.filter(Boolean).length;
     const d = Math.hypot(p.x - play.clawX, p.z - play.clawZ);
-    const wrapped = play.clawY < p.y + 0.58 * p.s + 0.22;
+    const wrapped = play.clawY < p.y + 0.78 * p.s + 0.42;
     const grip = measureGrip(p);
     if (hits >= 1 && wrapped) hooked = hooked || p;
     if (hits >= 2 && wrapped && d < 0.3 && grip >= 0.68) {
@@ -768,7 +831,7 @@ function stepPhysics(dt) {
       const follow = 8;
       p.x += (play.clawX - p.x) * Math.min(1, follow * dt);
       p.z += (play.clawZ - p.z) * Math.min(1, follow * dt);
-      p.y += (play.clawY - 0.42 * p.s - p.y) * Math.min(1, follow * dt);
+      p.y += (play.clawY - HOLD_DROP - 0.48 * p.s - p.y) * Math.min(1, follow * dt);
       const swing = Math.hypot(play.hangVX, play.hangVZ);
       const loose = play.grip < 0.58 ? 0.22 : 0.05;
       play.grip -= dt * (loose + swing * 0.5) * (1.28 - play.level.strength);
@@ -828,7 +891,7 @@ function stepPhysics(dt) {
       }
     }
   }
-  if (play.phase === "close" || play.phase === "lift" || play.phase === "toChute") {
+  if (play.phase !== "drop") {
     collideClawPrizes();
   }
   if (play.phase === "close" && play.t > 0.64) {
@@ -873,17 +936,19 @@ function stepClaw(dt) {
     if (supported) play.dropContact += dt;
     const stalled = supported && play.clawY >= y0 - 0.001;
     play.dropBlocked = stalled ? play.dropBlocked + dt : 0;
+    clampClawAboveFloor();
     const tipY = machine ? tipMinY() : play.clawY - 0.28;
-    if (tipY <= FLOOR_Y + 0.035 || play.dropBlocked > 0.14 || play.dropContact > 0.34 || play.t > 2.6) {
+    if (tipY <= FLOOR_Y + FINGER_R * 0.4 || play.dropBlocked > 0.14 || play.dropContact > 0.34 || play.t > 3.6) {
       setPhase("close");
       $("#claw-msg").textContent = "爪子合攏中…";
     }
   } else if (play.phase === "close") {
     play.open = THREE.MathUtils.lerp(play.open, CLAW_SHUT, 1 - Math.exp(-6.2 * dt));
+    clampClawAboveFloor();
   } else if (play.phase === "lift") {
     play.clawY += 0.9 * dt;
-    if (play.clawY >= GANTRY_Y - 0.18) {
-      play.clawY = GANTRY_Y - 0.18;
+    if (play.clawY >= restClawY()) {
+      play.clawY = restClawY();
       setPhase(play.heldId >= 0 ? "toChute" : "reset");
     }
   } else if (play.phase === "toChute") {
@@ -940,6 +1005,7 @@ function syncMachine() {
   );
   machine.cable.quaternion.setFromUnitVectors(_up, _v.normalize());
   machine.claw.position.set(play.clawX, play.clawY, play.clawZ);
+  machine.claw.rotation.set(0, 0, 0);
   machine.fingers.forEach((f) => {
     f.rotation.x = play.open;
   });
