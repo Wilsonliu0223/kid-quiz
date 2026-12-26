@@ -1,4 +1,4 @@
-/** 3D 夾娃娃：單人闖關 1～12 關 */
+/** 3D 夾娃娃：單人闖關，關卡可任選 */
 
 export const CLAW_LEVELS = [
   {
@@ -233,6 +233,67 @@ export const CLAW_LEVELS = [
       { kind: "rabbit", color: 0xe85d6a, x: 0.56, z: -0.36, s: 0.98, target: false },
       { kind: "bear", color: 0xc9844a, x: 0.6, z: 0.28, s: 1.12, target: true },
       { kind: "dog", color: 0xe8c9a0, x: -0.14, z: 0.4, s: 1, target: false },
+    ],
+  },
+  {
+    id: 13,
+    name: "會走的熊",
+    goal: "夾起會移動的大熊",
+    hint: "大熊會左右走。看準位置再下爪。",
+    tries: 7,
+    need: 1,
+    strength: 0.92,
+    speed: 0.8,
+    chuteWide: 1,
+    camHint: "front",
+    prizes: [
+      {
+        kind: "bear",
+        color: 0xc9844a,
+        x: 0.2,
+        z: -0.02,
+        s: 1.12,
+        target: true,
+        move: { axis: "x", amp: 0.24, speed: 0.85 },
+      },
+      { kind: "bear", color: 0xd9a066, x: 0.68, z: -0.42, s: 1.02, target: false },
+      { kind: "rabbit", color: 0xe85d6a, x: 0.62, z: 0.48, s: 0.98, target: false },
+    ],
+  },
+  {
+    id: 14,
+    name: "亂跑的兔子",
+    goal: "夾起會跑的藍兔",
+    hint: "藍兔會前後跑，旁邊的紅兔也會動。看準藍兔再夾。",
+    tries: 8,
+    need: 1,
+    strength: 0.9,
+    speed: 0.82,
+    chuteWide: 0.98,
+    camHint: "iso",
+    targetKind: "rabbit",
+    targetColor: 0x5b8def,
+    prizes: [
+      {
+        kind: "rabbit",
+        color: 0x5b8def,
+        x: 0.06,
+        z: -0.06,
+        s: 1,
+        target: true,
+        move: { axis: "z", amp: 0.22, speed: 1.05 },
+      },
+      {
+        kind: "rabbit",
+        color: 0xe85d6a,
+        x: 0.68,
+        z: 0.28,
+        s: 0.98,
+        target: false,
+        move: { axis: "x", amp: 0.12, speed: 0.9, phase: 1.2 },
+      },
+      { kind: "bear", color: 0xc9844a, x: -0.2, z: -0.4, s: 1.06, target: false },
+      { kind: "pig", color: 0xf4a7b9, x: 0.5, z: -0.48, s: 1, target: false },
     ],
   },
 ];

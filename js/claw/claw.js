@@ -1,9 +1,9 @@
 /**
- * 3D 夾娃娃：單人闖關 1～12。
+ * 3D 夾娃娃：單人闖關，關卡可任選。
  */
 import * as THREE from "three";
 import { getSelectedChild } from "../store.js";
-import { CLAW_LEVELS, CLAW_LEVEL_COUNT, clawLevelById } from "./levels.js?v=claw-v13";
+import { CLAW_LEVELS, CLAW_LEVEL_COUNT, clawLevelById } from "./levels.js?v=claw-v14";
 import { createPlush, plushRadius, KIND_NAME } from "./prizes.js?v=claw-v10";
 
 const $ = (sel) => document.querySelector(sel);
@@ -503,6 +503,10 @@ function spawnLevel(level) {
       squash: 1,
       press: 0,
       mesh,
+      originX: spec.x,
+      originZ: spec.z,
+      move: spec.move || null,
+      moveT: spec.move?.phase || 0,
     };
   });
 
@@ -1089,8 +1093,23 @@ function finishLevel(won) {
   deps.showView("clawResult");
 }
 
+function stepMovingPrizes(dt) {
+  for (const p of play.prizes) {
+    if (!p.move || p.gone || p.held) continue;
+    if (p.y > FLOOR_Y + 0.04) continue;
+    p.moveT += dt;
+    const w = Math.sin(p.moveT * p.move.speed);
+    if (p.move.axis === "z") p.z = p.originZ + w * p.move.amp;
+    else p.x = p.originX + w * p.move.amp;
+    p.vx = 0;
+    p.vz = 0;
+    p.mesh.rotation.y += dt * 0.8;
+  }
+}
+
 function stepPhysics(dt) {
   const prizes = play.prizes;
+  stepMovingPrizes(dt);
   for (const p of prizes) {
     if (p.gone) continue;
     if (p.held) {
@@ -1169,6 +1188,21 @@ function stepPhysics(dt) {
         const nx = dx / dist;
         const ny = dy / dist;
         const nz = dz / dist;
+        const aMove = !!a.move && !a.held;
+        const bMove = !!b.move && !b.held;
+        if (aMove && bMove) continue;
+        if (aMove) {
+          b.x += nx * push * 2;
+          b.y += ny * push * 2;
+          b.z += nz * push * 2;
+          continue;
+        }
+        if (bMove) {
+          a.x -= nx * push * 2;
+          a.y -= ny * push * 2;
+          a.z -= nz * push * 2;
+          continue;
+        }
         a.x -= nx * push;
         a.y -= ny * push;
         a.z -= nz * push;
@@ -1359,14 +1393,12 @@ function renderMenu() {
   const prog = loadProgress();
   wrap.innerHTML = "";
   for (const lv of CLAW_LEVELS) {
-    const locked = lv.id > prog.unlocked;
     const stars = Number(prog.stars[lv.id] || 0);
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "btn btn-block claw-level-btn" + (locked ? " claw-level-locked" : " btn-primary");
-    btn.disabled = locked;
+    btn.className = "btn btn-block claw-level-btn btn-primary";
     btn.innerHTML = `<span class="claw-level-name">第 ${lv.id} 關 · ${lv.name}</span>
-      <span class="claw-level-meta">${locked ? "尚未解鎖" : lv.goal}${stars ? " · " + "★".repeat(stars) : ""}</span>`;
+      <span class="claw-level-meta">${lv.goal}${stars ? " · " + "★".repeat(stars) : ""}</span>`;
     btn.addEventListener("click", () => startLevel(lv.id));
     wrap.appendChild(btn);
   }
