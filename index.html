@@ -33,7 +33,7 @@
       })();
     </script>
     <link rel="manifest" href="manifest.json" />
-    <link rel="stylesheet" href="css/app.css?v=app-v47.04" />
+    <link rel="stylesheet" href="css/app.css?v=app-v48.0" />
     <link rel="stylesheet" href="css/anqi.css?v=anqi-v20" />
     <script type="importmap">
       {
@@ -3012,7 +3012,10 @@
               <button type="button" class="claw-cam-btn" data-claw-cam="front">正面</button>
               <button type="button" class="claw-cam-btn" data-claw-cam="side">側面</button>
             </div>
-            <button type="button" class="btn btn-primary claw-grab-btn" id="btn-claw-grab">夾</button>
+            <div class="claw-grab-row">
+              <button type="button" class="btn btn-primary claw-grab-btn" id="btn-claw-grab">夾</button>
+              <button type="button" class="btn claw-close-btn" id="btn-claw-close" disabled>合爪</button>
+            </div>
           </div>
         </div>
       </section>
@@ -3615,7 +3618,7 @@
         el.hidden = false;
         el.textContent = msg;
       };
-      import("./js/app.js?v=app-v47.19").catch((e) => {
+      import("./js/app.js?v=app-v48.11").catch((e) => {
         console.error(e);
         showLoadError(
           `程式載入失敗：${e.message || e}。請關閉分頁重開；若仍無效請到瀏覽器設定清除此網站快取。`,

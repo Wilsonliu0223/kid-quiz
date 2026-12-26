@@ -9901,9 +9901,26 @@ body.en-gloss-open #en-bottom-dock {
   background: #ffd6e6;
   border-color: #e86a96;
 }
-.claw-grab-btn {
+.claw-grab-row {
+  display: flex;
+  gap: 8px;
+}
+.claw-grab-btn,
+.claw-close-btn {
+  flex: 1;
   min-height: 64px;
-  font-size: 1.45rem;
+  font-size: 1.35rem;
+}
+.claw-grab-btn {
   background: #ff5f93;
   border-color: #e0487c;
+}
+.claw-close-btn {
+  background: #ffe3ef;
+  border: 2px solid #e86a96;
+  color: #8a3a5a;
+  font-weight: 800;
+}
+.claw-close-btn:disabled {
+  opacity: 0.42;
 }

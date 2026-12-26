@@ -3,8 +3,8 @@
  */
 import * as THREE from "three";
 import { getSelectedChild } from "../store.js";
-import { CLAW_LEVELS, clawLevelById } from "./levels.js?v=claw-v9";
-import { createPlush, plushRadius, KIND_NAME } from "./prizes.js?v=claw-v9";
+import { CLAW_LEVELS, clawLevelById } from "./levels.js?v=claw-v10";
+import { createPlush, plushRadius, KIND_NAME } from "./prizes.js?v=claw-v10";
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -85,7 +85,7 @@ function ensureRenderer() {
   const canvas = $("#claw-canvas");
   if (!canvas) return false;
   if (renderer) return true;
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = true;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -367,7 +367,9 @@ function spawnLevel(level) {
       held: false,
       gone: false,
       fingerHits: [false, false, false],
+      contactDepth: [0, 0, 0],
       squash: 1,
+      press: 0,
       mesh,
     };
   });
@@ -392,6 +394,7 @@ function spawnLevel(level) {
     dropContact: 0,
     open: CLAW_OPEN,
     heldId: -1,
+    grip: 0,
     slip: 0,
     heldDropped: false,
     ended: false,
@@ -414,6 +417,12 @@ function updateHud() {
   $("#claw-hud-level").textContent = `第 ${play.level.id} 關 · ${play.level.name}`;
   $("#claw-hud-goal").textContent = `${play.level.goal}　${play.got}/${play.level.need}`;
   $("#claw-hud-tries").textContent = `剩餘 ${play.triesLeft} 次`;
+  syncGrabButtons();
+}
+
+function syncGrabButtons() {
+  const closeBtn = $("#btn-claw-close");
+  if (closeBtn) closeBtn.disabled = !play || play.ended || play.phase !== "drop";
 }
 
 function syncCamButtons() {
@@ -445,7 +454,7 @@ function stepHang(dt) {
   if (!play) return;
   const cable = Math.max(0.16, GANTRY_Y - play.clawY);
   const k = 16 / cable;
-  const damp = 7.2;
+  const damp = play.phase === "drop" || play.phase === "close" ? 11 : 7.2;
   play.hangVX += (play.trolleyX - play.clawX) * k * dt;
   play.hangVZ += (play.trolleyZ - play.clawZ) * k * dt;
   play.hangVX *= Math.exp(-damp * dt);
@@ -461,16 +470,38 @@ function setPhase(phase) {
     play.dropVy = 0.18;
     play.dropBlocked = 0;
     play.dropContact = 0;
+    play.hangVX *= 0.25;
+    play.hangVZ *= 0.25;
+    $("#claw-msg").textContent = "下降中，可按合爪提早合攏。";
   }
+  syncGrabButtons();
 }
 
 function tryGrab() {
   if (!play || play.ended || play.phase !== "idle") return;
   if (play.triesLeft <= 0) return;
   play.triesLeft -= 1;
+  play.grip = 0;
+  for (const p of play.prizes) {
+    p.contactDepth = [0, 0, 0];
+    p.press = 0;
+  }
   updateHud();
   beep(420, 0.06);
   setPhase("drop");
+}
+
+function tryClose() {
+  if (!play || play.ended || play.phase !== "drop") return;
+  play.dropVy = 0;
+  beep(360, 0.05);
+  setPhase("close");
+  $("#claw-msg").textContent = "爪子合攏中…";
+}
+
+function onGrabAction() {
+  if (play?.phase === "drop") tryClose();
+  else tryGrab();
 }
 
 function prizeSpheres(p) {
@@ -517,8 +548,46 @@ function restClawOnPrize(p, sph, holdClaw = true) {
   p.y = Math.max(p.held ? p.y : FLOOR_Y, p.y - yieldY);
   if (p.y < FLOOR_Y) p.y = FLOOR_Y;
   p.vy = Math.min(p.vy, -0.12);
-  p.squash = Math.max(0.8, (p.squash || 1) - overlap * 1.15);
+  p.press = Math.max(p.press || 0, overlap);
+  p.squash = Math.max(0.62, (p.squash || 1) - overlap * 1.7);
   return true;
+}
+
+function noteFingerHit(p, finger, push) {
+  p.fingerHits[finger] = true;
+  p.contactDepth[finger] = Math.max(p.contactDepth[finger] || 0, push);
+  p.press = Math.max(p.press || 0, push);
+  p.squash = Math.max(0.62, 1 - (p.press || 0) * 2.1);
+}
+
+function measureGrip(p) {
+  const hits = p.fingerHits.filter(Boolean).length;
+  const depth = (p.contactDepth[0] + p.contactDepth[1] + p.contactDepth[2]) / 3;
+  const d = Math.hypot(p.x - play.clawX, p.z - play.clawZ);
+  const center = THREE.MathUtils.clamp(1 - d / 0.34, 0, 1);
+  const shut = THREE.MathUtils.clamp((CLAW_OPEN - play.open) / (CLAW_OPEN - CLAW_SHUT), 0, 1);
+  const raw = (hits / 3) * 0.42 + Math.min(1, depth / 0.07) * 0.24 + center * 0.2 + shut * 0.14;
+  return raw * play.level.strength;
+}
+
+function applyPlushShape(p) {
+  const squash = p.squash || 1;
+  const press = Math.max(p.press || 0, 1 - squash);
+  const grip = play.grip || 0.62;
+  const pinch = p.held ? 0.2 + (1 - grip) * 0.14 : Math.min(0.26, press * 0.7);
+  const bulge = p.held ? 0.1 : Math.min(0.24, press * 0.62);
+  const y = p.held ? Math.min(squash, 0.72) : squash;
+  p.mesh.scale.set(p.s * (1 + bulge - pinch), p.s * y, p.s * (1 + bulge * 0.7 + pinch * 0.32));
+  const head = p.mesh.getObjectByName("head");
+  const body = p.mesh.getObjectByName("body");
+  if (head) {
+    const hy = p.held ? 0.78 : Math.max(0.7, 1 - press * 0.9);
+    head.scale.set(1 + pinch * 0.45, hy, 1 + pinch * 0.28);
+  }
+  if (body) {
+    const by = 0.95 * (p.held ? 0.8 : Math.max(0.74, squash));
+    body.scale.set(1.05 + bulge * 0.85, by, 0.95 + bulge * 0.55);
+  }
 }
 
 function collideDrop() {
@@ -539,12 +608,9 @@ function collideDrop() {
         const dist = Math.hypot(dx, dy, dz) || 0.0001;
         const min = sph.r + s.r;
         if (dist >= min) continue;
-        p.fingerHits[s.finger] = true;
         const push = min - dist;
-        if (dy / dist > 0.1) {
-          p.y = Math.max(FLOOR_Y, p.y - push * 0.08);
-          p.squash = Math.max(0.8, (p.squash || 1) - push * 0.3);
-        }
+        noteFingerHit(p, s.finger, push);
+        if (dy / dist > 0.1) p.y = Math.max(FLOOR_Y, p.y - push * 0.1);
       }
     }
   }
@@ -555,10 +621,13 @@ function collideDrop() {
 function collideClawPrizes() {
   const samples = fingerWorldPoints();
   if (!samples.length) return;
-  const pad = 0.018 * play.level.strength;
+  const pad = 0.03 * play.level.strength;
   for (const p of play.prizes) {
     if (p.gone || p.held) continue;
-    if (play.phase !== "close") p.fingerHits = [false, false, false];
+    if (play.phase !== "close") {
+      p.fingerHits = [false, false, false];
+      p.contactDepth = [0, 0, 0];
+    }
     const spheres = prizeSpheres(p);
     for (const sph of spheres) restClawOnPrize(p, sph, false);
     for (const s of samples) {
@@ -569,28 +638,27 @@ function collideClawPrizes() {
         const dist = Math.hypot(dx, dy, dz) || 0.0001;
         const min = sph.r + s.r + pad;
         if (dist >= min) continue;
-        p.fingerHits[s.finger] = true;
         const push = min - dist;
+        noteFingerHit(p, s.finger, push);
         const nx = dx / dist;
         const ny = dy / dist;
         const nz = dz / dist;
         if (play.phase === "close" || play.phase === "lift") {
-          p.x += nx * push * 0.03;
-          p.z += nz * push * 0.03;
-          if (ny > 0) p.y += ny * push * 0.04;
-          p.vx += nx * push * 0.12;
-          p.vz += nz * push * 0.12;
-          if (ny > 0.15) p.vy += ny * push * 0.2;
+          const slide = play.phase === "close" ? 0.02 : 0.025;
+          p.x += nx * push * slide;
+          p.z += nz * push * slide;
+          if (ny > 0) p.y += ny * push * 0.03;
+          p.vx += nx * push * 0.1;
+          p.vz += nz * push * 0.1;
         }
       }
     }
     const hits = p.fingerHits.filter(Boolean).length;
-    if (play.phase === "close" && hits >= 1) {
-      const pull = hits >= 2 ? 0.2 : 0.08;
-      p.x += (play.clawX - p.x) * pull;
-      p.z += (play.clawZ - p.z) * pull;
-      p.vx *= 0.7;
-      p.vz *= 0.7;
+    if (play.phase === "close" && hits >= 2) {
+      p.x += (play.clawX - p.x) * 0.02;
+      p.z += (play.clawZ - p.z) * 0.02;
+      p.vx *= 0.72;
+      p.vz *= 0.72;
     }
   }
 }
@@ -604,17 +672,18 @@ function findGrabTarget() {
     const hits = p.fingerHits.filter(Boolean).length;
     const d = Math.hypot(p.x - play.clawX, p.z - play.clawZ);
     const wrapped = play.clawY < p.y + 0.58 * p.s + 0.22;
+    const grip = measureGrip(p);
     if (hits >= 1 && wrapped) hooked = hooked || p;
-    if (hits >= 2 && wrapped && d < 0.36) {
-      const score = hits * 2 - d;
+    if (hits >= 2 && wrapped && d < 0.3 && grip >= 0.68) {
+      const score = grip * 3 + hits - d;
       if (score > bestScore) {
         best = p;
         bestScore = score;
       }
     }
   }
-  if (best) return { prize: best, slip: false };
-  if (hooked) return { prize: hooked, slip: true };
+  if (best) return { prize: best, slip: false, grip: measureGrip(best) };
+  if (hooked) return { prize: hooked, slip: true, grip: measureGrip(hooked) };
   return null;
 }
 
@@ -696,15 +765,29 @@ function stepPhysics(dt) {
   for (const p of prizes) {
     if (p.gone) continue;
     if (p.held) {
-      const follow = 10;
+      const follow = 8;
       p.x += (play.clawX - p.x) * Math.min(1, follow * dt);
       p.z += (play.clawZ - p.z) * Math.min(1, follow * dt);
-      p.y += (play.clawY - 0.4 * p.s - p.y) * Math.min(1, follow * dt);
-      p.squash += (1 - (p.squash || 1)) * Math.min(1, 8 * dt);
-      p.mesh.scale.set(p.s, p.s, p.s);
-      p.mesh.position.set(p.x, p.y, p.z);
-      p.mesh.rotation.y += dt * 0.6;
-      continue;
+      p.y += (play.clawY - 0.42 * p.s - p.y) * Math.min(1, follow * dt);
+      const swing = Math.hypot(play.hangVX, play.hangVZ);
+      const loose = play.grip < 0.58 ? 0.22 : 0.05;
+      play.grip -= dt * (loose + swing * 0.5) * (1.28 - play.level.strength);
+      if ((play.phase === "lift" || play.phase === "toChute") && play.grip < 0.4) {
+        p.held = false;
+        play.heldId = -1;
+        play.heldDropped = true;
+        play.wasted += 1;
+        p.vy = -0.35;
+        p.vx = play.hangVX * 0.4;
+        p.vz = play.hangVZ * 0.4;
+        $("#claw-msg").textContent = "夾不緊，娃娃滑掉了。";
+        beep(180, 0.1, "sawtooth");
+      } else {
+        p.mesh.position.set(p.x, p.y, p.z);
+        p.mesh.rotation.y += dt * 0.6;
+        applyPlushShape(p);
+        continue;
+      }
     }
     p.vy -= 2.6 * dt;
     p.x += p.vx * dt;
@@ -753,12 +836,13 @@ function stepPhysics(dt) {
     if (hit?.prize && !hit.slip) {
       hit.prize.held = true;
       play.heldId = hit.prize.id;
+      play.grip = hit.grip;
       play.slip = Math.hypot(hit.prize.x - play.clawX, hit.prize.z - play.clawZ);
       beep(520, 0.07);
-      $("#claw-msg").textContent = "三爪夾住了，正在升起…";
+      $("#claw-msg").textContent = play.grip < 0.58 ? "夾住了，但有點鬆…" : "三爪夾住了，正在升起…";
     } else {
       play.wasted += 1;
-      $("#claw-msg").textContent = hit?.slip ? "只勾到一邊，娃娃滑掉了。" : "爪子沒夾到娃娃，再對準一點。";
+      $("#claw-msg").textContent = hit?.slip ? "夾偏了或夾不緊，娃娃滑掉了。" : "爪子沒夾到娃娃，再對準一點。";
       beep(180, 0.1, "sawtooth");
     }
     setPhase("lift");
@@ -771,9 +855,9 @@ function stepPhysics(dt) {
     p.mesh.position.set(p.x, p.y, p.z);
     if (play.phase !== "drop" && play.phase !== "close") {
       p.squash += (1 - (p.squash || 1)) * Math.min(1, 7 * dt);
+      p.press = Math.max(0, (p.press || 0) - dt * 0.4);
     }
-    const sq = p.squash || 1;
-    p.mesh.scale.set(p.s * (2 - sq), p.s * sq, p.s * (2 - sq));
+    applyPlushShape(p);
   }
 }
 
@@ -792,6 +876,7 @@ function stepClaw(dt) {
     const tipY = machine ? tipMinY() : play.clawY - 0.28;
     if (tipY <= FLOOR_Y + 0.035 || play.dropBlocked > 0.14 || play.dropContact > 0.34 || play.t > 2.6) {
       setPhase("close");
+      $("#claw-msg").textContent = "爪子合攏中…";
     }
   } else if (play.phase === "close") {
     play.open = THREE.MathUtils.lerp(play.open, CLAW_SHUT, 1 - Math.exp(-6.2 * dt));
@@ -809,7 +894,8 @@ function stepClaw(dt) {
     if (dist <= step) {
       play.trolleyX = CHUTE.x;
       play.trolleyZ = CHUTE.z;
-      setPhase("open");
+      const hangOff = Math.hypot(play.clawX - play.trolleyX, play.clawZ - play.trolleyZ);
+      if (hangOff < 0.06 || play.t > 1.15) setPhase("open");
     } else {
       play.trolleyX += (dx / dist) * step;
       play.trolleyZ += (dz / dist) * step;
@@ -989,7 +1075,7 @@ function bindKeys() {
     if (!$("#view-claw-play")?.classList.contains("view-active")) return;
     if (e.code === "Space") {
       e.preventDefault();
-      tryGrab();
+      onGrabAction();
       return;
     }
     const m = map[e.key] || map[e.key.toLowerCase?.()];
@@ -1016,7 +1102,8 @@ export function initClaw(options) {
   $("#btn-claw-play-back")?.addEventListener("click", () => {
     if (confirm("離開這一關？")) openClawMenu();
   });
-  $("#btn-claw-grab")?.addEventListener("click", () => tryGrab());
+  $("#btn-claw-grab")?.addEventListener("click", () => onGrabAction());
+  $("#btn-claw-close")?.addEventListener("click", () => tryClose());
   document.querySelectorAll("[data-claw-cam]").forEach((btn) => {
     btn.addEventListener("click", () => {
       camMode = btn.getAttribute("data-claw-cam") || "iso";

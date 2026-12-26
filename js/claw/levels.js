@@ -5,7 +5,7 @@ export const CLAW_LEVELS = [
     id: 1,
     name: "第一次夾",
     goal: "夾起 1 隻大熊",
-    hint: "把三爪對準大熊，下降時爪子會碰到娃娃，夾住再升起。",
+    hint: "對準後按夾下降，可按合爪提早合攏。夾不緊或壓偏了，娃娃會滑掉。",
     tries: 6,
     need: 1,
     strength: 1,

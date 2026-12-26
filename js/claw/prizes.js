@@ -58,11 +58,13 @@ export function createPlush(kind, color, scale = 1) {
   const innerEar = fur(0xffc1c8);
 
   const body = new THREE.Mesh(new THREE.SphereGeometry(0.2, 18, 14), bodyMat);
+  body.name = "body";
   body.scale.set(1.05, 0.95, 0.95);
   body.position.y = 0.2;
   g.add(body);
 
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 18, 14), bodyMat);
+  head.name = "head";
   head.position.set(0, 0.42, 0.02);
   g.add(head);
 
