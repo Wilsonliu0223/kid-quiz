@@ -20,8 +20,8 @@ const CLAW_SHUT = 0.06;
 const CLAW_SCALE = 1.68;
 const FINGER_R = 0.046 * CLAW_SCALE;
 const FINGER_VIS_R = 0.066 * CLAW_SCALE;
-const HOLD_DROP = 0.34;
-const HOLD_INDENT = 0.026;
+const HOLD_DROP = 0.24;
+const HOLD_INDENT = 0.038;
 const _fingerLocal = [
   [0, -0.07, 0.03],
   [0, -0.15, 0.07],
@@ -527,6 +527,7 @@ function spawnLevel(level) {
     open: CLAW_OPEN,
     heldId: -1,
     grip: 0,
+    holdOpen: 0.22,
     slip: 0,
     holdKind: "",
     heldDropped: false,
@@ -683,6 +684,29 @@ function fingerWorldPoints(radius = FINGER_R) {
   return pts;
 }
 
+function prizeUnderClaw() {
+  let best = null;
+  let bestD = 0.36;
+  for (const p of play.prizes) {
+    if (p.gone) continue;
+    const d = Math.hypot(p.x - play.clawX, p.z - play.clawZ);
+    if (d < bestD) {
+      best = p;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
+function gripOpenFor(p) {
+  return THREE.MathUtils.clamp(0.15 + 0.11 * p.s, 0.18, 0.34);
+}
+
+function holdHang(p) {
+  const firm = play.holdKind === "firm";
+  return HOLD_DROP + (firm ? 0 : 0.03) + 0.52 * p.s;
+}
+
 function separatePrizeFromClaw(p, indent = HOLD_INDENT, held = false) {
   const samples = fingerWorldPoints(FINGER_VIS_R);
   for (let iter = 0; iter < 3; iter++) {
@@ -716,9 +740,8 @@ function separatePrizeFromClaw(p, indent = HOLD_INDENT, held = false) {
       }
     }
     if (held) {
-      if (down > 0) p.holdSink = Math.min(0.1, (p.holdSink || 0) + Math.min(0.02, down));
-      p.x += (play.clawX - p.x) * 0.45;
-      p.z += (play.clawZ - p.z) * 0.45;
+      p.x += (play.clawX - p.x) * 0.55;
+      p.z += (play.clawZ - p.z) * 0.55;
     } else if (down > 0) {
       p.y -= Math.min(0.05, down);
     }
@@ -824,19 +847,19 @@ function applyPlushShape(p) {
   const squash = p.squash || 1;
   const press = Math.max(p.press || 0, 1 - squash);
   const grip = play.grip || 0.62;
-  const pinch = p.held ? 0.2 + (1 - grip) * 0.14 : Math.min(0.26, press * 0.7);
-  const bulge = p.held ? 0.1 : Math.min(0.24, press * 0.62);
-  const y = p.held ? Math.min(squash, 0.72) : squash;
-  p.mesh.scale.set(p.s * (1 + bulge - pinch), p.s * y, p.s * (1 + bulge * 0.7 + pinch * 0.32));
+  const pinch = p.held ? 0.4 + (1 - grip) * 0.1 : Math.min(0.26, press * 0.7);
+  const bulge = p.held ? 0.2 : Math.min(0.24, press * 0.62);
+  const y = p.held ? 0.97 : squash;
+  p.mesh.scale.set(p.s * (1 + bulge - pinch), p.s * y, p.s * (1 + bulge * 0.55 - pinch * 0.12));
   const head = p.mesh.getObjectByName("head");
   const body = p.mesh.getObjectByName("body");
   if (head) {
-    const hy = p.held ? 0.78 : Math.max(0.7, 1 - press * 0.9);
-    head.scale.set(1 + pinch * 0.45, hy, 1 + pinch * 0.28);
+    const hy = p.held ? 0.96 : Math.max(0.7, 1 - press * 0.9);
+    head.scale.set(1 - pinch * 0.18, hy, 1 - pinch * 0.28);
   }
   if (body) {
-    const by = 0.95 * (p.held ? 0.8 : Math.max(0.74, squash));
-    body.scale.set(1.05 + bulge * 0.85, by, 0.95 + bulge * 0.55);
+    const by = 0.95 * (p.held ? 0.98 : Math.max(0.74, squash));
+    body.scale.set(1.05 - pinch * 0.22, by, 0.95 - pinch * 0.3);
   }
 }
 
@@ -1072,10 +1095,10 @@ function stepPhysics(dt) {
     if (p.gone) continue;
     if (p.held) {
       const firm = play.holdKind === "firm";
-      const follow = firm ? 8 : 4.4;
+      const follow = firm ? 16 : 7;
       p.x += (play.clawX - p.x) * Math.min(1, follow * dt);
       p.z += (play.clawZ - p.z) * Math.min(1, follow * dt);
-      const hang = HOLD_DROP + (firm ? 0 : 0.06) + 0.48 * p.s + (p.holdSink || 0);
+      const hang = holdHang(p);
       p.y += (play.clawY - hang - p.y) * Math.min(1, follow * dt);
       const swing = Math.hypot(play.hangVX, play.hangVZ);
       const decay =
@@ -1090,8 +1113,7 @@ function stepPhysics(dt) {
       } else {
         separatePrizeFromClaw(p, HOLD_INDENT, true);
         p.mesh.position.set(p.x, p.y, p.z);
-        p.mesh.rotation.y += dt * (firm ? 0.35 : 0.8);
-        p.mesh.rotation.z = firm ? 0 : Math.sin(play.t * 7) * 0.12;
+        p.mesh.rotation.z = firm ? 0 : Math.sin(play.t * 7) * 0.08;
         applyPlushShape(p);
         continue;
       }
@@ -1167,6 +1189,7 @@ function stepPhysics(dt) {
       play.grip = hit.wrap;
       play.holdKind = hit.kind;
       play.slip = hit.d;
+      play.holdOpen = THREE.MathUtils.clamp(Math.min(play.open, gripOpenFor(hit.prize) * 0.42), 0.1, 0.15);
       beep(520, 0.07);
       $("#claw-msg").textContent =
         hit.kind === "firm"
@@ -1217,15 +1240,30 @@ function stepClaw(dt) {
       $("#claw-msg").textContent = "爪子合攏中…";
     }
   } else if (play.phase === "close") {
-    play.open = THREE.MathUtils.lerp(play.open, CLAW_SHUT, 1 - Math.exp(-6.2 * dt));
+    const near = prizeUnderClaw();
+    let target = CLAW_SHUT;
+    if (near) {
+      const hits = (near.fingerHits || []).filter(Boolean).length;
+      const depth = Math.max(0, ...(near.contactDepth || [0]));
+      target = hits >= 2 && depth > 0.01
+        ? Math.max(0.1, gripOpenFor(near) * 0.42)
+        : Math.max(CLAW_SHUT, gripOpenFor(near) * 0.55);
+    }
+    play.open = THREE.MathUtils.lerp(play.open, target, 1 - Math.exp(-6.2 * dt));
     clampClawAboveFloor();
   } else if (play.phase === "lift") {
+    if (play.heldId >= 0) {
+      play.open = THREE.MathUtils.lerp(play.open, play.holdOpen || 0.22, 1 - Math.exp(-8 * dt));
+    }
     play.clawY += 0.9 * dt;
     if (play.clawY >= restClawY()) {
       play.clawY = restClawY();
       setPhase(play.heldId >= 0 ? "toChute" : "reset");
     }
   } else if (play.phase === "toChute") {
+    if (play.heldId >= 0) {
+      play.open = THREE.MathUtils.lerp(play.open, play.holdOpen || 0.22, 1 - Math.exp(-8 * dt));
+    }
     const dx = CHUTE.x - play.trolleyX;
     const dz = CHUTE.z - play.trolleyZ;
     const dist = Math.hypot(dx, dz);
