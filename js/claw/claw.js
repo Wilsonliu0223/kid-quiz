@@ -558,6 +558,7 @@ function spawnLevel(level) {
       originZ: spec.z,
       move: spec.move || null,
       moveT: spec.move?.phase || 0,
+      droppedFree: false,
     };
   });
 
@@ -1068,6 +1069,7 @@ function dropHeld(msg) {
   const p = play.prizes[play.heldId];
   if (p) {
     p.held = false;
+    p.droppedFree = !!p.move;
     p.vy = -0.35;
     p.vx = play.hangVX * 0.45;
     p.vz = play.hangVZ * 0.45;
@@ -1085,6 +1087,7 @@ function releaseHeld(drop = true) {
   const p = play.prizes[play.heldId];
   if (p) {
     p.held = false;
+    p.droppedFree = !!p.move;
     if (drop) {
       p.vy = -0.2;
       p.vx = (Math.random() - 0.5) * 0.04;
@@ -1180,14 +1183,26 @@ function finishLevel(won) {
   deps.showView("clawResult");
 }
 
+function pinMovingPrize(p) {
+  if (!p.move || p.gone || p.held || p.droppedFree) return;
+  p.y = FLOOR_Y;
+  p.vy = 0;
+  if (p.move.axis === "z") p.x = p.originX;
+  else p.z = p.originZ;
+}
+
 function stepMovingPrizes(dt) {
   for (const p of play.prizes) {
     if (!p.move || p.gone || p.held) continue;
-    if (p.y > FLOOR_Y + 0.04) continue;
+    if (p.droppedFree) {
+      if (!overHole(p) && p.y <= FLOOR_Y + 0.01) p.droppedFree = false;
+      else continue;
+    }
     p.moveT += dt;
     const w = Math.sin(p.moveT * p.move.speed);
     if (p.move.axis === "z") p.z = p.originZ + w * p.move.amp;
     else p.x = p.originX + w * p.move.amp;
+    pinMovingPrize(p);
     p.vx = 0;
     p.vz = 0;
     p.mesh.rotation.y += dt * 0.8;
@@ -1235,7 +1250,7 @@ function stepPhysics(dt) {
     p.vx *= 0.98;
     p.vz *= 0.98;
     bumpChuteRim(p);
-    const fallingIn = overHole(p);
+    const fallingIn = overHole(p) && (!p.move || p.droppedFree);
     if (fallingIn && machineChuteFlap) machineChuteFlap.rotation.x = 0.95;
     if (!fallingIn && p.y < FLOOR_Y) {
       p.y = FLOOR_Y;
@@ -1336,6 +1351,7 @@ function stepPhysics(dt) {
     p.x = THREE.MathUtils.clamp(p.x, -BOUNDS.x + 0.05, BOUNDS.x - 0.05);
     p.z = THREE.MathUtils.clamp(p.z, -BOUNDS.z + 0.05, BOUNDS.z - 0.05);
     if (!overHole(p) && p.y < FLOOR_Y) p.y = FLOOR_Y;
+    pinMovingPrize(p);
     p.mesh.position.set(p.x, p.y, p.z);
     if (play.phase !== "drop" && play.phase !== "close") {
       p.squash += (1 - (p.squash || 1)) * Math.min(1, 7 * dt);
