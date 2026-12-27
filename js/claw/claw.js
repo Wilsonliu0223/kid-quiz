@@ -1504,45 +1504,103 @@ function pickMapNode(id) {
   renderMenu();
 }
 
+function mapStops() {
+  const stops = [];
+  for (const zone of MAP_ZONES) {
+    if (zone.shop) stops.push({ id: -1, zone: "商人小舖" });
+    else for (const id of zone.ids) stops.push({ id, zone: zone.title });
+  }
+  return stops;
+}
+
+function stopPos(i, boardW) {
+  const cols = 3;
+  const row = Math.floor(i / cols);
+  const k = i % cols;
+  const col = row % 2 === 0 ? k : cols - 1 - k;
+  const margin = Math.max(50, boardW * 0.16);
+  const span = boardW - margin * 2;
+  return {
+    x: margin + (col / (cols - 1)) * span,
+    y: 76 + row * 108,
+    row,
+    col,
+  };
+}
+
+function roadPath(pts, boardW) {
+  let d = `M ${pts[0].x} ${pts[0].y}`;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1];
+    const b = pts[i];
+    if (a.row === b.row) {
+      const midX = (a.x + b.x) / 2;
+      const bend = a.row % 2 === 0 ? -10 : 10;
+      d += ` Q ${midX} ${(a.y + b.y) / 2 + bend}, ${b.x} ${b.y}`;
+    } else {
+      const side = a.x >= boardW / 2 ? 1 : -1;
+      const bulge = Math.min(boardW - 18, Math.max(18, a.x + side * 34));
+      d += ` C ${bulge} ${a.y}, ${bulge} ${b.y}, ${b.x} ${b.y}`;
+    }
+  }
+  return d;
+}
+
 function renderMenu() {
   const wrap = $("#claw-level-list");
   if (!wrap) return;
   const prog = loadProgress();
   const coinEl = $("#claw-menu-coins");
   if (coinEl) coinEl.textContent = `金幣 ${prog.coins}`;
+  const stops = mapStops();
+  const boardW = Math.max(280, wrap.clientWidth || 320);
+  const pts = stops.map((_, i) => stopPos(i, boardW));
+  const boardH = pts[pts.length - 1].y + 64;
+  const d = roadPath(pts, boardW);
   wrap.innerHTML = "";
-  let rowI = 0;
-  for (const zone of MAP_ZONES) {
-    if (zone.shop) {
-      const shop = document.createElement("button");
-      shop.type = "button";
-      shop.className = "claw-map-node claw-map-shop-node" + (mapPick === -1 ? " claw-map-node-on" : "");
-      shop.setAttribute("aria-label", "商人小舖");
-      shop.innerHTML = `<span class="claw-map-num">商</span>`;
-      shop.addEventListener("click", () => pickMapNode(-1));
-      wrap.appendChild(shop);
-      continue;
+  wrap.style.height = `${boardH}px`;
+  wrap.insertAdjacentHTML(
+    "beforeend",
+    `<svg class="claw-map-road" viewBox="0 0 ${boardW} ${boardH}" aria-hidden="true">
+      <path d="${d}" fill="none" stroke="#c9954e" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="${d}" fill="none" stroke="#f3d7a0" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="${d}" fill="none" stroke="#fff8e6" stroke-width="5" stroke-dasharray="8 11" stroke-linecap="round"/>
+    </svg>
+    <span class="claw-map-deco claw-map-deco-a"></span>
+    <span class="claw-map-deco claw-map-deco-b"></span>
+    <span class="claw-map-deco claw-map-deco-c"></span>`,
+  );
+  let lastZone = "";
+  stops.forEach((stop, i) => {
+    const p = pts[i];
+    if (stop.zone !== lastZone) {
+      const tag = document.createElement("span");
+      tag.className = "claw-map-zone-tag";
+      tag.style.left = `${Math.min(boardW - 78, Math.max(8, p.x - 30))}px`;
+      tag.style.top = `${Math.max(8, p.y - 56)}px`;
+      tag.textContent = stop.zone;
+      wrap.appendChild(tag);
+      lastZone = stop.zone;
     }
-    const title = document.createElement("p");
-    title.className = "claw-map-zone";
-    title.textContent = zone.title;
-    wrap.appendChild(title);
-    const row = document.createElement("div");
-    row.className = "claw-map-row" + (rowI % 2 ? " claw-map-row-right" : "");
-    rowI += 1;
-    for (const id of zone.ids) {
-      const lv = clawLevelById(id);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    const on = mapPick === stop.id ? " claw-map-node-on" : "";
+    btn.style.left = `${p.x}px`;
+    btn.style.top = `${p.y}px`;
+    if (stop.id === -1) {
+      btn.className = "claw-map-node claw-map-shop-node" + on;
+      btn.setAttribute("aria-label", "商人小舖");
+      btn.innerHTML = `<span class="claw-map-num">商</span>`;
+    } else {
+      const lv = clawLevelById(stop.id);
       const stars = Number(prog.stars[lv.id] || 0);
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "claw-map-node" + (mapPick === lv.id ? " claw-map-node-on" : "");
+      btn.className = "claw-map-node" + on;
       btn.setAttribute("aria-label", `第 ${lv.id} 關 ${lv.name}`);
       btn.innerHTML = `<span class="claw-map-num">${lv.id}</span>${stars ? `<span class="claw-map-stars">${"★".repeat(stars)}</span>` : ""}`;
-      btn.addEventListener("click", () => pickMapNode(lv.id));
-      row.appendChild(btn);
     }
-    wrap.appendChild(row);
-  }
+    btn.addEventListener("click", () => pickMapNode(stop.id));
+    wrap.appendChild(btn);
+  });
   renderMapHint();
 }
 
@@ -1596,8 +1654,8 @@ function buyUpgrade(id) {
 export function openClawMenu() {
   stopLoop();
   mapPick = 0;
-  renderMenu();
   deps.showView("clawMenu");
+  renderMenu();
 }
 
 function startLevel(id) {
