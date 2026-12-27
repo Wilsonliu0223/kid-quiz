@@ -51,6 +51,7 @@ let audioCtx = null;
 
 /** @type {any} */
 let play = null;
+let mapPick = 0;
 
 function saveKey() {
   return `kid-quiz-claw-${getSelectedChild() || "A"}`;
@@ -1473,6 +1474,36 @@ function stopLoop() {
   cancelAnimationFrame(raf);
 }
 
+function renderMapHint() {
+  const box = $("#claw-map-hint");
+  if (!box) return;
+  if (mapPick === -1) {
+    box.innerHTML = `<p class="claw-map-hint-title">商人小舖</p>
+      <p>用過關金幣強化爪子。再點一次這個據點就能進去。</p>`;
+    return;
+  }
+  if (mapPick <= 0) {
+    box.textContent = "點路線上的據點，會先出現關卡提示。";
+    return;
+  }
+  const lv = clawLevelById(mapPick);
+  const stars = Number(loadProgress().stars[lv.id] || 0);
+  box.innerHTML = `<p class="claw-map-hint-title">第 ${lv.id} 關 · ${lv.name}${stars ? " · " + "★".repeat(stars) : ""}</p>
+    <p>目標：${lv.goal}</p>
+    <p>${lv.hint}</p>
+    <p class="claw-map-hint-go">再點一次這個據點進入關卡。</p>`;
+}
+
+function pickMapNode(id) {
+  if (mapPick === id) {
+    if (id === -1) openShop();
+    else startLevel(id);
+    return;
+  }
+  mapPick = id;
+  renderMenu();
+}
+
 function renderMenu() {
   const wrap = $("#claw-level-list");
   if (!wrap) return;
@@ -1480,15 +1511,15 @@ function renderMenu() {
   const coinEl = $("#claw-menu-coins");
   if (coinEl) coinEl.textContent = `金幣 ${prog.coins}`;
   wrap.innerHTML = "";
-  let step = 0;
+  let rowI = 0;
   for (const zone of MAP_ZONES) {
     if (zone.shop) {
       const shop = document.createElement("button");
       shop.type = "button";
-      shop.className = "claw-map-shop";
-      shop.innerHTML = `<span class="claw-map-shop-name">商人小舖</span>
-        <span class="claw-map-shop-meta">用金幣強化爪子</span>`;
-      shop.addEventListener("click", () => openShop());
+      shop.className = "claw-map-node claw-map-shop-node" + (mapPick === -1 ? " claw-map-node-on" : "");
+      shop.setAttribute("aria-label", "商人小舖");
+      shop.innerHTML = `<span class="claw-map-num">商</span>`;
+      shop.addEventListener("click", () => pickMapNode(-1));
       wrap.appendChild(shop);
       continue;
     }
@@ -1496,20 +1527,23 @@ function renderMenu() {
     title.className = "claw-map-zone";
     title.textContent = zone.title;
     wrap.appendChild(title);
+    const row = document.createElement("div");
+    row.className = "claw-map-row" + (rowI % 2 ? " claw-map-row-right" : "");
+    rowI += 1;
     for (const id of zone.ids) {
       const lv = clawLevelById(id);
       const stars = Number(prog.stars[lv.id] || 0);
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "claw-map-node" + (step % 2 ? " claw-map-node-right" : "");
-      btn.innerHTML = `<span class="claw-map-num">${lv.id}</span>
-        <span class="claw-map-text"><span class="claw-level-name">${lv.name}</span>
-        <span class="claw-level-meta">${lv.goal}${stars ? " · " + "★".repeat(stars) : ""}</span></span>`;
-      btn.addEventListener("click", () => startLevel(lv.id));
-      wrap.appendChild(btn);
-      step += 1;
+      btn.className = "claw-map-node" + (mapPick === lv.id ? " claw-map-node-on" : "");
+      btn.setAttribute("aria-label", `第 ${lv.id} 關 ${lv.name}`);
+      btn.innerHTML = `<span class="claw-map-num">${lv.id}</span>${stars ? `<span class="claw-map-stars">${"★".repeat(stars)}</span>` : ""}`;
+      btn.addEventListener("click", () => pickMapNode(lv.id));
+      row.appendChild(btn);
     }
+    wrap.appendChild(row);
   }
+  renderMapHint();
 }
 
 function openShop() {
@@ -1561,6 +1595,7 @@ function buyUpgrade(id) {
 
 export function openClawMenu() {
   stopLoop();
+  mapPick = 0;
   renderMenu();
   deps.showView("clawMenu");
 }

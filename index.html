@@ -33,7 +33,7 @@
       })();
     </script>
     <link rel="manifest" href="manifest.json" />
-    <link rel="stylesheet" href="css/app.css?v=app-v48.5" />
+    <link rel="stylesheet" href="css/app.css?v=app-v48.6" />
     <link rel="stylesheet" href="css/anqi.css?v=anqi-v20" />
     <script type="importmap">
       {
@@ -2987,8 +2987,9 @@
         </header>
         <div class="claw-menu-body">
           <h2 class="flip-first-title">闖關路線</h2>
-          <p class="flip-first-hint">關卡都可以直接選。過關得金幣，可找商人強化。移動後按甩勾。</p>
+          <p class="flip-first-hint">點據點先看提示，再點一次進入。過關得金幣，可找商人強化。</p>
           <div id="claw-level-list" class="claw-map"></div>
+          <div id="claw-map-hint" class="claw-map-hint">點路線上的據點，會先出現關卡提示。</div>
         </div>
       </section>
 
@@ -3633,7 +3634,7 @@
         el.hidden = false;
         el.textContent = msg;
       };
-      import("./js/app.js?v=app-v48.49").catch((e) => {
+      import("./js/app.js?v=app-v48.50").catch((e) => {
         console.error(e);
         showLoadError(
           `程式載入失敗：${e.message || e}。請關閉分頁重開；若仍無效請到瀏覽器設定清除此網站快取。`,

@@ -9802,67 +9802,79 @@ body.en-gloss-open #en-bottom-dock {
 .claw-map {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 .claw-map-zone {
-  margin: 8px 0 0;
+  margin: 6px 0 0;
   font-weight: 800;
   color: #8a3a5a;
 }
-.claw-map-node {
+.claw-map-row {
   display: flex;
-  align-items: center;
+  justify-content: flex-start;
   gap: 10px;
-  width: 86%;
-  min-height: 64px;
-  padding: 10px 12px;
-  border: 2px solid #f0a0be;
-  border-radius: 16px;
+  padding: 4px 6px 8px;
+  border-bottom: 3px solid #f3b4cc;
+}
+.claw-map-row-right {
+  justify-content: flex-end;
+}
+.claw-map-node {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 3px solid #f0a0be;
+  border-radius: 50%;
   background: #ff7aa8;
   color: #fff;
-  text-align: left;
 }
-.claw-map-node-right {
-  align-self: flex-end;
+.claw-map-node-on {
+  border-color: #c43d6e;
+  box-shadow: 0 0 0 3px #ffd6e6;
+  background: #e85a8c;
 }
 .claw-map-num {
-  flex: none;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: #fff;
-  color: #c43d6e;
   font-weight: 800;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  font-size: 1.05rem;
 }
-.claw-map-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+.claw-map-stars {
+  position: absolute;
+  left: 50%;
+  bottom: -11px;
+  transform: translateX(-50%);
+  font-size: 0.62rem;
+  color: #c48a12;
+  white-space: nowrap;
 }
-.claw-map-shop {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  width: 100%;
-  min-height: 64px;
-  padding: 12px 14px;
-  border: 2px solid #e0b15a;
-  border-radius: 16px;
-  background: #fff4d8;
+.claw-map-shop-node {
+  align-self: center;
+  width: 58px;
+  height: 58px;
+  margin: 6px 0;
+  border-color: #e0b15a;
+  background: #f0c36a;
   color: #7a4a12;
-  text-align: left;
 }
-.claw-map-shop-name {
-  font-size: 1.08rem;
+.claw-map-hint {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #fff4f8;
+  border: 2px solid #f0c2d2;
+  color: #6a3a52;
+  min-height: 4.5em;
+}
+.claw-map-hint p {
+  margin: 0 0 6px;
+}
+.claw-map-hint-title {
   font-weight: 800;
 }
-.claw-map-shop-meta {
-  font-size: 0.86rem;
-  font-weight: 600;
+.claw-map-hint-go {
+  margin-bottom: 0;
+  color: #8a4a28;
+  font-weight: 700;
 }
 .claw-shop-list {
   display: flex;
