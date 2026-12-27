@@ -9793,6 +9793,7 @@ body.en-gloss-open #en-bottom-dock {
 #view-claw-menu.view-active,
 #view-claw-shop.view-active {
   max-width: 560px;
+  height: 100dvh;
   overflow-y: auto;
 }
 .claw-menu-body {
@@ -9804,23 +9805,41 @@ body.en-gloss-open #en-bottom-dock {
   flex-direction: column;
   gap: 8px;
 }
+.claw-map {
+  padding: 10px 8px 14px;
+  border: 2px solid #f0a0be;
+  border-radius: 18px;
+  background: #fff7fb;
+}
 .claw-map-zone {
   margin: 6px 0 0;
   font-weight: 800;
   color: #8a3a5a;
 }
 .claw-map-row {
+  position: relative;
   display: flex;
   justify-content: flex-start;
   gap: 10px;
-  padding: 4px 6px 8px;
-  border-bottom: 3px solid #f3b4cc;
+  padding: 10px 8px 12px;
+}
+.claw-map-row::before {
+  content: "";
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  top: 34px;
+  height: 8px;
+  border-radius: 8px;
+  background: #f3b4cc;
+  z-index: 0;
 }
 .claw-map-row-right {
   justify-content: flex-end;
 }
 .claw-map-node {
   position: relative;
+  z-index: 1;
   width: 52px;
   height: 52px;
   padding: 0;
@@ -9857,13 +9876,28 @@ body.en-gloss-open #en-bottom-dock {
   color: #7a4a12;
 }
 .claw-map-hint {
+  position: sticky;
+  bottom: 8px;
   margin-top: 12px;
   padding: 12px 14px;
   border-radius: 14px;
-  background: #fff4f8;
-  border: 2px solid #f0c2d2;
+  background: #fff;
+  border: 2px solid #e86a96;
   color: #6a3a52;
   min-height: 4.5em;
+  box-shadow: 0 6px 16px rgba(196, 61, 110, 0.12);
+}
+@media (max-width: 420px) {
+  .claw-map-row {
+    gap: 6px;
+  }
+  .claw-map-node {
+    width: 46px;
+    height: 46px;
+  }
+  .claw-map-row::before {
+    top: 31px;
+  }
 }
 .claw-map-hint p {
   margin: 0 0 6px;
