@@ -631,7 +631,11 @@ function inputVec() {
     x /= m;
     z /= m;
   }
-  return { x, z };
+  const fx = -Math.sin(camYaw);
+  const fz = -Math.cos(camYaw);
+  const rx = Math.cos(camYaw);
+  const rz = -Math.sin(camYaw);
+  return { x: x * rx - z * fx, z: x * rz - z * fz };
 }
 
 function moveGantry(dt) {
