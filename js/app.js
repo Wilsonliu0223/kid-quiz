@@ -2,14 +2,14 @@ import {
   groupLessonsForBooks,
   formatLessonCurrent,
   formatLessonTitle,
-} from "./lesson-books.js";
+} from "./lesson-books.js?v=lessons-v48.20";
 import {
   groupLessonsForEnExams,
   formatEnExamCurrent,
   formatEnExamTitle,
   dedupeEnExamLessons,
 } from "./exam-books.js";
-import { CONFIG } from "./config.site.js?v=config-v48.19";
+import { CONFIG } from "./config.site.js?v=config-v48.20";
 import {
   loadZhItems,
   loadEnItems,

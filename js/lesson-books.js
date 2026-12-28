@@ -1,5 +1,16 @@
-/** 首頁課次圖塊分組（可再加二年級上等） */
+/** 首頁課次圖塊分組 */
 export const LESSON_BOOKS = [
+  {
+    id: "g2-1",
+    label: "二年級上",
+    hint: "國語 1～12 課",
+    match: (lesson) => {
+      const n = parseG2LessonNum(lesson);
+      return n !== null && n >= 1 && n <= 12;
+    },
+    sortKey: (lesson) => parseG2LessonNum(lesson) || 0,
+    chipLabel: (lesson) => String(parseG2LessonNum(lesson)),
+  },
   {
     id: "g1-2",
     label: "一年級下",
@@ -11,13 +22,6 @@ export const LESSON_BOOKS = [
     sortKey: (lesson) => parseZhLessonNum(lesson) || 0,
     chipLabel: (lesson) => String(parseZhLessonNum(lesson)),
   },
-  // 二上題庫就緒後可取消註解：
-  // {
-  //   id: "g2-1",
-  //   label: "二年級上",
-  //   hint: "國語",
-  //   match: (lesson) => { ... },
-  // },
 ];
 
 const CN_DIGIT = {
@@ -32,11 +36,7 @@ const CN_DIGIT = {
   九: 9,
 };
 
-/** @param {string} lesson */
-export function parseZhLessonNum(lesson) {
-  const m = String(lesson).match(/^第([一二三四五六七八九十]+)課/);
-  if (!m) return null;
-  const raw = m[1];
+function cnLessonNum(raw) {
   if (raw === "十") return 10;
   if (raw === "十一") return 11;
   if (raw === "十二") return 12;
@@ -45,8 +45,24 @@ export function parseZhLessonNum(lesson) {
 }
 
 /** @param {string} lesson */
+export function parseZhLessonNum(lesson) {
+  const m = String(lesson).match(/^第([一二三四五六七八九十]+)課/);
+  if (!m) return null;
+  return cnLessonNum(m[1]);
+}
+
+/** @param {string} lesson 例：二上第一課 新學年新希望 */
+export function parseG2LessonNum(lesson) {
+  const m = String(lesson).match(/^二上第([一二三四五六七八九十]+)課/);
+  if (!m) return null;
+  return cnLessonNum(m[1]);
+}
+
+/** @param {string} lesson */
 export function formatLessonCurrent(lesson) {
   if (lesson === "全部") return "全部課次";
+  const g2 = parseG2LessonNum(lesson);
+  if (g2) return `二上第 ${g2} 課`;
   const n = parseZhLessonNum(lesson);
   if (n) return `第 ${n} 課`;
   const s = String(lesson);
@@ -57,6 +73,14 @@ export function formatLessonCurrent(lesson) {
 export function formatLessonTitle(lesson) {
   if (lesson === "全部") return "全部課次";
   const s = String(lesson).trim();
+  const m2 = s.match(/^二上第[一二三四五六七八九十]+課\s*(.*)$/u);
+  if (m2) {
+    const n = parseG2LessonNum(lesson);
+    const title = m2[1].trim();
+    if (n && title) return `二上第 ${n} 課 · ${title}`;
+    if (n) return `二上第 ${n} 課`;
+    if (title) return title;
+  }
   const m = s.match(/^第[一二三四五六七八九十百零〇\d]+課\s*(.*)$/u);
   if (m) {
     const n = parseZhLessonNum(lesson);
