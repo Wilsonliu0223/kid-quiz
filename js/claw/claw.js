@@ -1824,13 +1824,33 @@ function startPractice(kind) {
   });
 }
 
+function renderSeriesChips() {
+  const wrap = $("#claw-menu-series-list");
+  if (!wrap) return;
+  wrap.innerHTML = "";
+  for (const series of CLAW_SERIES) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "claw-series-chip" + (series.id === seriesId ? " claw-series-chip-on" : "");
+    btn.textContent = series.name;
+    btn.addEventListener("click", () => {
+      saveSeriesId(series.id);
+      renderSeriesChips();
+      renderMenu();
+    });
+    wrap.appendChild(btn);
+  }
+}
+
 export function openClawMenu() {
   stopLoop();
   mapPick = 0;
+  seriesId = loadSeriesId();
   const title = $("#claw-menu-series");
-  if (title) title.textContent = `${seriesById(seriesId).name}闖關`;
+  if (title) title.textContent = "3D 夾娃娃";
   deps.showView("clawMenu");
-  renderMenu();
+  renderSeriesChips();
+  requestAnimationFrame(() => renderMenu());
 }
 
 function startLevel(id) {
@@ -1964,12 +1984,13 @@ export function initClaw(options) {
   deps = options;
   $("#btn-start-claw")?.addEventListener("click", (e) => {
     e.preventDefault();
-    openClawSeries();
+    openClawMenu();
   });
-  $("#btn-claw-series-back")?.addEventListener("click", () => deps.showView("home"));
+  $("#btn-claw-series-back")?.addEventListener("click", () => openClawMenu());
+  $("#btn-claw-menu-pick")?.addEventListener("click", () => openClawSeries());
   $("#btn-claw-pick-back")?.addEventListener("click", () => openClawSeries());
   $("#btn-claw-pick-campaign")?.addEventListener("click", () => openClawMenu());
-  $("#btn-claw-menu-back")?.addEventListener("click", () => openClawPick(seriesId));
+  $("#btn-claw-menu-back")?.addEventListener("click", () => deps.showView("home"));
   $("#btn-claw-play-back")?.addEventListener("click", () => {
     if (!confirm("離開這一關？")) return;
     if (play?.level?.practice) openClawPick(seriesId);

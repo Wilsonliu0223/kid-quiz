@@ -10115,6 +10115,28 @@ body.en-gloss-open #en-bottom-dock {
 .claw-close-btn:disabled {
   opacity: 0.42;
 }
+.claw-series-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+.claw-series-chip {
+  border: 2px solid #f0c2d4;
+  border-radius: 999px;
+  background: #fff7fb;
+  color: #6d3450;
+  padding: 6px 12px;
+  font-weight: 700;
+}
+.claw-series-chip-on {
+  background: #ff5f93;
+  border-color: #e0487c;
+  color: #fff;
+}
+#btn-claw-menu-pick {
+  margin: 0 0 12px;
+}
 .claw-series-list,
 .claw-pick-list {
   display: grid;

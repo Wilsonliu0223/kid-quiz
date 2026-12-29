@@ -15,7 +15,7 @@
     <title>家裡練習</title>
     <script>
       (function () {
-        var V = "48.23";
+        var V = "48.24";
         var key = "kid-quiz-cache-ver";
         var prev = localStorage.getItem(key);
         localStorage.setItem(key, V);
@@ -33,7 +33,7 @@
       })();
     </script>
     <link rel="manifest" href="manifest.json" />
-    <link rel="stylesheet" href="css/app.css?v=app-v48.12" />
+    <link rel="stylesheet" href="css/app.css?v=app-v48.13" />
     <link rel="stylesheet" href="css/anqi.css?v=anqi-v20" />
     <script type="importmap">
       {
@@ -2981,7 +2981,7 @@
       <!-- 3D 夾娃娃：系列 -->
       <section id="view-claw-series" class="view view-hidden" aria-label="夾娃娃系列">
         <header class="quiz-header">
-          <button type="button" class="btn-text" id="btn-claw-series-back">← 返回</button>
+          <button type="button" class="btn-text" id="btn-claw-series-back">← 路線</button>
           <span class="quiz-subject">3D 夾娃娃</span>
         </header>
         <div class="claw-menu-body">
@@ -3007,13 +3007,15 @@
       <!-- 3D 夾娃娃：關卡 -->
       <section id="view-claw-menu" class="view view-hidden" aria-label="3D 夾娃娃">
         <header class="quiz-header">
-          <button type="button" class="btn-text" id="btn-claw-menu-back">← 系列</button>
+          <button type="button" class="btn-text" id="btn-claw-menu-back">← 返回</button>
           <span class="quiz-subject" id="claw-menu-series">3D 夾娃娃</span>
           <span class="quiz-progress" id="claw-menu-coins">金幣 0</span>
         </header>
         <div class="claw-menu-body">
           <h2 class="flip-first-title">闖關路線</h2>
           <p class="flip-first-hint">點據點先看提示，再點一次進入。過關得金幣，可找商人強化。</p>
+          <div id="claw-menu-series-list" class="claw-series-chips" aria-label="娃娃系列"></div>
+          <button type="button" class="btn btn-secondary btn-block" id="btn-claw-menu-pick">挑一隻娃娃來夾</button>
           <div id="claw-map-hint" class="claw-map-hint">點路線上的據點，會先出現關卡提示。</div>
           <div id="claw-level-list" class="claw-map"></div>
         </div>
@@ -3660,7 +3662,7 @@
         el.hidden = false;
         el.textContent = msg;
       };
-      import("./js/app.js?v=app-v48.64").catch((e) => {
+      import("./js/app.js?v=app-v48.65").catch((e) => {
         console.error(e);
         showLoadError(
           `程式載入失敗：${e.message || e}。請關閉分頁重開；若仍無效請到瀏覽器設定清除此網站快取。`,
