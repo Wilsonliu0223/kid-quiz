@@ -1519,7 +1519,7 @@ function renderMapHint() {
   }
   const lv = clawLevelById(mapPick);
   const stars = Number(loadProgress().stars[lv.id] || 0);
-  box.innerHTML = `<p class="claw-map-hint-title">第 ${lv.id} 關 · ${rewriteClawText(lv.name)}${stars ? " · " + "★".repeat(stars) : ""}</p>`;
+  box.innerHTML = `<p class="claw-map-hint-title">第 ${lv.id} 關 · ${rewriteClawText(lv.name)}${stars ? " · " + "★".repeat(stars) : ""}</p>
     <p>目標：${rewriteClawText(lv.goal)}</p>
     <p>${rewriteClawText(lv.hint)}</p>
     <p class="claw-map-hint-go">再點一次這個據點進入關卡。</p>`;
