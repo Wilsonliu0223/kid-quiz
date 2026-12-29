@@ -4,9 +4,12 @@
 import * as THREE from "three";
 import { getSelectedChild } from "../store.js";
 import { CLAW_LEVELS, CLAW_LEVEL_COUNT, clawLevelById } from "./levels.js?v=claw-v15";
-import { createPlush, plushRadius, KIND_NAME } from "./prizes.js?v=claw-v10";
+import { CLAW_SERIES, createPlush, dollOf, plushRadius, seriesById } from "./prizes.js?v=claw-v11";
 
 const $ = (sel) => document.querySelector(sel);
+const SERIES_KEY = "kid-quiz-claw-series";
+let seriesId = "conan";
+let pickSeriesId = "conan";
 
 const BOUNDS = { x: 0.92, z: 0.72 };
 const HOME = { x: -0.62, z: 0.42 };
@@ -527,7 +530,7 @@ function clearPrizes() {
 function spawnLevel(level) {
   clearPrizes();
   const prizes = level.prizes.map((spec, i) => {
-    const mesh = createPlush(spec.kind, spec.color, spec.s || 1);
+    const mesh = createPlush(spec.kind, spec.color, spec.s || 1, seriesId);
     const r = plushRadius(spec.s || 1);
     const y = spec.y != null ? spec.y : FLOOR_Y;
     mesh.position.set(spec.x, y, spec.z);
@@ -536,6 +539,7 @@ function spawnLevel(level) {
     return {
       id: i,
       kind: spec.kind,
+      ear: dollOf(seriesId, spec.kind).ear,
       color: spec.color,
       target: !!spec.target,
       s: spec.s || 1,
@@ -595,7 +599,7 @@ function spawnLevel(level) {
   camMode = level.camHint || "iso";
   syncCamButtons();
   updateHud();
-  $("#claw-msg").textContent = level.hint;
+  $("#claw-msg").textContent = rewriteClawText(level.hint);
 }
 
 function prizeCounts(level, prize) {
@@ -607,8 +611,10 @@ function prizeCounts(level, prize) {
 
 function updateHud() {
   if (!play) return;
-  $("#claw-hud-level").textContent = `第 ${play.level.id} 關 · ${play.level.name}`;
-  $("#claw-hud-goal").textContent = `${play.level.goal}　${play.got}/${play.level.need}`;
+  $("#claw-hud-level").textContent = play.level.practice
+    ? `${seriesById(seriesId).name} · ${play.level.name}`
+    : `第 ${play.level.id} 關 · ${rewriteClawText(play.level.name)}`;
+  $("#claw-hud-goal").textContent = `${rewriteClawText(play.level.goal)}　${play.got}/${play.level.need}`;
   $("#claw-hud-tries").textContent = `剩餘 ${play.triesLeft} 次`;
   syncGrabButtons();
 }
@@ -742,12 +748,15 @@ function prizeSpheres(p) {
     place(-0.2 * s, 0.2 * s, 0.02 * s, 0.08 * s, "body"),
     place(0.2 * s, 0.2 * s, 0.02 * s, 0.08 * s, "body"),
   ];
-  if (p.kind === "rabbit") {
+  if (p.ear === "tall") {
     list.push(place(-0.07 * s, 0.68 * s, 0, 0.08 * s, "ear"));
     list.push(place(0.07 * s, 0.68 * s, 0, 0.08 * s, "ear"));
-  } else if (p.kind === "dog") {
-    list.push(place(-0.16 * s, 0.4 * s, 0, 0.07 * s, "ear"));
-    list.push(place(0.16 * s, 0.4 * s, 0, 0.07 * s, "ear"));
+  } else if (p.ear === "long") {
+    list.push(place(-0.18 * s, 0.32 * s, 0, 0.09 * s, "ear"));
+    list.push(place(0.18 * s, 0.32 * s, 0, 0.09 * s, "ear"));
+  } else if (p.ear === "pony") {
+    list.push(place(-0.08 * s, 0.58 * s, 0, 0.06 * s, "ear"));
+    list.push(place(0.08 * s, 0.58 * s, 0, 0.06 * s, "ear"));
   } else {
     list.push(place(-0.13 * s, 0.55 * s, 0, 0.075 * s, "ear"));
     list.push(place(0.13 * s, 0.55 * s, 0, 0.075 * s, "ear"));
@@ -1133,7 +1142,7 @@ function settleDeliveries() {
       p.mesh.visible = false;
       if (prizeCounts(play.level, p)) gained += 1;
       else {
-        $("#claw-msg").textContent = `這隻不是目標（${KIND_NAME[p.kind] || "娃娃"}），再試試。`;
+        $("#claw-msg").textContent = `這隻不是目標（${dollOf(seriesId, p.kind).name}），再試試。`;
       }
     }
   }
@@ -1162,7 +1171,7 @@ function finishLevel(won) {
   play.ended = true;
   const stars = won ? starsFor() : 0;
   let earned = 0;
-  if (won) {
+  if (won && !play.level.practice) {
     const prog = loadProgress();
     const prev = Number(prog.stars[play.level.id] || 0);
     if (prev <= 0) earned = starsCoins(play.level.id, stars);
@@ -1173,12 +1182,14 @@ function finishLevel(won) {
     prog.unlocked = Math.max(prog.unlocked, Math.min(CLAW_LEVEL_COUNT, play.level.id + 1));
     saveProgress(prog);
   }
-  $("#claw-result-title").textContent = won ? "過關！" : "再試一次";
+  $("#claw-result-title").textContent = won ? (play.level.practice ? "夾到了！" : "過關！") : "再試一次";
   $("#claw-result-detail").textContent = won
-    ? `${play.level.name} · ${stars} 星 · 夾到 ${play.got} 隻 · 金幣 +${earned}`
-    : `${play.level.goal}。還差一點，調整對準再夾。`;
+    ? play.level.practice
+      ? `${dollOf(seriesId, play.level.targetKind).name}夾進洞口了。`
+      : `${rewriteClawText(play.level.name)} · ${stars} 星 · 夾到 ${play.got} 隻 · 金幣 +${earned}`
+    : `${rewriteClawText(play.level.goal)}。還差一點，調整對準再夾。`;
   const nextBtn = $("#btn-claw-next");
-  if (nextBtn) nextBtn.hidden = !(won && play.level.id < CLAW_LEVEL_COUNT);
+  if (nextBtn) nextBtn.hidden = !!(play.level.practice || !(won && play.level.id < CLAW_LEVEL_COUNT));
   stopLoop();
   deps.showView("clawResult");
 }
@@ -1270,7 +1281,7 @@ function stepPhysics(dt) {
         beep(740, 0.12, "triangle");
         $("#claw-msg").textContent = "夾到了！娃娃掉進出貨口。";
       } else {
-        $("#claw-msg").textContent = `這隻不是目標（${KIND_NAME[p.kind] || "娃娃"}），再試試。`;
+        $("#claw-msg").textContent = `這隻不是目標（${dollOf(seriesId, p.kind).name}），再試試。`;
       }
       updateHud();
       if (play.got >= play.level.need) finishLevel(true);
@@ -1508,9 +1519,9 @@ function renderMapHint() {
   }
   const lv = clawLevelById(mapPick);
   const stars = Number(loadProgress().stars[lv.id] || 0);
-  box.innerHTML = `<p class="claw-map-hint-title">第 ${lv.id} 關 · ${lv.name}${stars ? " · " + "★".repeat(stars) : ""}</p>
-    <p>目標：${lv.goal}</p>
-    <p>${lv.hint}</p>
+  box.innerHTML = `<p class="claw-map-hint-title">第 ${lv.id} 關 · ${rewriteClawText(lv.name)}${stars ? " · " + "★".repeat(stars) : ""}</p>`;
+    <p>目標：${rewriteClawText(lv.goal)}</p>
+    <p>${rewriteClawText(lv.hint)}</p>
     <p class="claw-map-hint-go">再點一次這個據點進入關卡。</p>`;
 }
 
@@ -1615,7 +1626,7 @@ function renderMenu() {
       const lv = clawLevelById(stop.id);
       const stars = Number(prog.stars[lv.id] || 0);
       btn.className = "claw-map-node" + on;
-      btn.setAttribute("aria-label", `第 ${lv.id} 關 ${lv.name}`);
+      btn.setAttribute("aria-label", `第 ${lv.id} 關 ${rewriteClawText(lv.name)}`);
       btn.innerHTML = `<span class="claw-map-num">${lv.id}</span>${stars ? `<span class="claw-map-stars">${"★".repeat(stars)}</span>` : ""}`;
     }
     btn.addEventListener("click", () => pickMapNode(stop.id));
@@ -1671,9 +1682,153 @@ function buyUpgrade(id) {
   renderShop();
 }
 
+function loadSeriesId() {
+  try {
+    const saved = localStorage.getItem(SERIES_KEY);
+    if (CLAW_SERIES.some((s) => s.id === saved)) return saved;
+  } catch {
+    /* ignore */
+  }
+  return "conan";
+}
+
+function saveSeriesId(id) {
+  seriesId = id;
+  try {
+    localStorage.setItem(SERIES_KEY, id);
+  } catch {
+    /* ignore */
+  }
+}
+
+function rewriteClawText(text) {
+  const n = (kind) => dollOf(seriesId, kind).name;
+  return String(text || "")
+    .replaceAll("粉紅小豬", n("pig"))
+    .replaceAll("藍色兔子", n("rabbit"))
+    .replaceAll("小藍兔", n("rabbit"))
+    .replaceAll("藍兔", n("rabbit"))
+    .replaceAll("紅兔", n("rabbit"))
+    .replaceAll("黃色小狗", n("dog"))
+    .replaceAll("後排小狗", n("dog"))
+    .replaceAll("大熊", n("bear"))
+    .replaceAll("小熊", n("bear"))
+    .replaceAll("小豬", n("pig"))
+    .replaceAll("兔子", n("rabbit"))
+    .replaceAll("小狗", n("dog"))
+    .replaceAll("熊", n("bear"))
+    .replaceAll("兔", n("rabbit"))
+    .replaceAll("狗", n("dog"))
+    .replaceAll("豬", n("pig"));
+}
+
+function renderSeriesList() {
+  const wrap = $("#claw-series-list");
+  if (!wrap) return;
+  wrap.innerHTML = "";
+  for (const series of CLAW_SERIES) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "claw-series-card";
+    btn.innerHTML = `<span class="claw-series-swatch" style="background:${series.swatch}"></span>
+      <span><strong>${series.name}</strong><small>${series.blurb}</small></span>`;
+    btn.addEventListener("click", () => openClawPick(series.id));
+    wrap.appendChild(btn);
+  }
+}
+
+export function openClawSeries() {
+  stopLoop();
+  seriesId = loadSeriesId();
+  deps.showView("clawSeries");
+  renderSeriesList();
+}
+
+function openClawPick(id) {
+  pickSeriesId = id;
+  saveSeriesId(id);
+  const series = seriesById(id);
+  const title = $("#claw-pick-title");
+  const hint = $("#claw-pick-hint");
+  if (title) title.textContent = series.name;
+  if (hint) hint.textContent = "點一隻娃娃，直接夾牠。也可以用這個系列去闖關。";
+  const wrap = $("#claw-pick-list");
+  if (wrap) {
+    wrap.innerHTML = "";
+    for (const kind of ["bear", "rabbit", "dog", "pig"]) {
+      const doll = series.dolls[kind];
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "claw-pick-card";
+      btn.innerHTML = `<span class="claw-series-swatch" style="background:${series.swatch}"></span><strong>${doll.name}</strong><small>夾這隻</small>`;
+      btn.addEventListener("click", () => startPractice(kind));
+      wrap.appendChild(btn);
+    }
+  }
+  deps.showView("clawPick");
+}
+
+function practiceLevel(kind) {
+  const name = dollOf(seriesId, kind).name;
+  const spots = [
+    { kind: "bear", x: -0.16, z: 0.28, s: 1.02 },
+    { kind: "rabbit", x: 0.28, z: 0.34, s: 1 },
+    { kind: "dog", x: 0.58, z: 0.08, s: 1.02 },
+    { kind: "pig", x: 0.08, z: -0.28, s: 1 },
+    { kind, x: 0.46, z: -0.22, s: 1.08 },
+  ];
+  const palettes = {
+    conan: { bear: 0x3d6fd8, rabbit: 0xf2a0b8, dog: 0x6fbf78, pig: 0xf4f1ea },
+    cinnamon: { bear: 0xfffdf8, rabbit: 0x8ec8f0, dog: 0xffb7c8, pig: 0xf2d48a },
+    pony: { bear: 0xb48ae0, rabbit: 0x7ec8f0, dog: 0xff9ec8, pig: 0xf0a04a },
+    chiikawa: { bear: 0xfff8f2, rabbit: 0xf6e27a, dog: 0xf4f7fb, pig: 0xf3d56a },
+    sumikko: { bear: 0xfffdf8, rabbit: 0x2c3d55, dog: 0xf4f1ea, pig: 0xe7b15a },
+  };
+  const colors = palettes[seriesId] || palettes.conan;
+  return {
+    id: 0,
+    practice: true,
+    name,
+    goal: `夾起${name}`,
+    hint: `這櫃是${seriesById(seriesId).name}。目標是${name}，夾進洞口就算成功。`,
+    tries: 7,
+    need: 1,
+    strength: 0.94,
+    speed: 0.78,
+    chuteWide: 1.04,
+    camHint: "iso",
+    targetKind: kind,
+    prizes: spots.map((spot, i) => ({
+      kind: spot.kind,
+      color: colors[spot.kind],
+      x: spot.x,
+      z: spot.z,
+      s: spot.s,
+      target: i === spots.length - 1 || spot.kind === kind,
+    })),
+  };
+}
+
+function startPractice(kind) {
+  seriesId = pickSeriesId;
+  const level = practiceLevel(kind);
+  if (!ensureRenderer()) {
+    deps.showWarn("無法開始", "這台裝置暫時開不了 3D 畫面。");
+    return;
+  }
+  spawnLevel(level);
+  deps.showView("clawPlay");
+  requestAnimationFrame(() => {
+    resize();
+    startLoop();
+  });
+}
+
 export function openClawMenu() {
   stopLoop();
   mapPick = 0;
+  const title = $("#claw-menu-series");
+  if (title) title.textContent = `${seriesById(seriesId).name}闖關`;
   deps.showView("clawMenu");
   renderMenu();
 }
@@ -1809,11 +1964,16 @@ export function initClaw(options) {
   deps = options;
   $("#btn-start-claw")?.addEventListener("click", (e) => {
     e.preventDefault();
-    openClawMenu();
+    openClawSeries();
   });
-  $("#btn-claw-menu-back")?.addEventListener("click", () => deps.showView("home"));
+  $("#btn-claw-series-back")?.addEventListener("click", () => deps.showView("home"));
+  $("#btn-claw-pick-back")?.addEventListener("click", () => openClawSeries());
+  $("#btn-claw-pick-campaign")?.addEventListener("click", () => openClawMenu());
+  $("#btn-claw-menu-back")?.addEventListener("click", () => openClawPick(seriesId));
   $("#btn-claw-play-back")?.addEventListener("click", () => {
-    if (confirm("離開這一關？")) openClawMenu();
+    if (!confirm("離開這一關？")) return;
+    if (play?.level?.practice) openClawPick(seriesId);
+    else openClawMenu();
   });
   $("#btn-claw-grab")?.addEventListener("click", () => onGrabAction());
   $("#btn-claw-swing")?.addEventListener("click", () => trySwingGrab());
@@ -1826,12 +1986,17 @@ export function initClaw(options) {
     });
   });
   $("#btn-claw-retry")?.addEventListener("click", () => {
-    if (play) startLevel(play.level.id);
+    if (!play) return;
+    if (play.level.practice) startPractice(play.level.targetKind);
+    else startLevel(play.level.id);
   });
   $("#btn-claw-next")?.addEventListener("click", () => {
     if (play) startLevel(Math.min(CLAW_LEVEL_COUNT, play.level.id + 1));
   });
-  $("#btn-claw-menu")?.addEventListener("click", () => openClawMenu());
+  $("#btn-claw-menu")?.addEventListener("click", () => {
+    if (play?.level?.practice) openClawPick(seriesId);
+    else openClawMenu();
+  });
   $("#btn-claw-home")?.addEventListener("click", () => {
     stopLoop();
     deps.showView("home");

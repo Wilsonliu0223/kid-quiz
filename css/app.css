@@ -9790,6 +9790,8 @@ body.en-gloss-open #en-bottom-dock {
   flex: 1;
 }
 
+#view-claw-series.view-active,
+#view-claw-pick.view-active,
 #view-claw-menu.view-active,
 #view-claw-shop.view-active {
   max-width: 560px;
@@ -9804,6 +9806,8 @@ body.en-gloss-open #en-bottom-dock {
 .claw-menu-body {
   padding: 8px 0 20px;
 }
+#view-claw-series .claw-menu-body,
+#view-claw-pick .claw-menu-body,
 #view-claw-menu .claw-menu-body {
   flex: 1;
   min-height: 0;
@@ -10110,4 +10114,44 @@ body.en-gloss-open #en-bottom-dock {
 }
 .claw-close-btn:disabled {
   opacity: 0.42;
+}
+.claw-series-list,
+.claw-pick-list {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 16px;
+}
+.claw-series-card,
+.claw-pick-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  border: 2px solid #f0c2d4;
+  border-radius: 16px;
+  background: #fff7fb;
+  padding: 12px 14px;
+  color: #6d3450;
+}
+.claw-series-card strong,
+.claw-pick-card strong {
+  display: block;
+  font-size: 1.05rem;
+}
+.claw-series-card small,
+.claw-pick-card small {
+  display: block;
+  margin-top: 2px;
+  color: #8a5a70;
+}
+.claw-series-swatch {
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  flex: 0 0 auto;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.7);
+}
+#btn-claw-pick-campaign {
+  margin-bottom: 18px;
 }
