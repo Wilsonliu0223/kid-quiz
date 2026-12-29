@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { getSelectedChild } from "../store.js";
 import { CLAW_LEVELS, CLAW_LEVEL_COUNT, clawLevelById } from "./levels.js?v=claw-v15";
-import { CLAW_SERIES, createPlush, dollOf, plushRadius, seriesById } from "./prizes.js?v=claw-v11";
+import { CLAW_SERIES, createPlush, dollOf, plushRadius, seriesById } from "./prizes.js?v=claw-v16";
 
 const $ = (sel) => document.querySelector(sel);
 const SERIES_KEY = "kid-quiz-claw-series";
@@ -534,7 +534,7 @@ function spawnLevel(level) {
     const r = plushRadius(spec.s || 1);
     const y = spec.y != null ? spec.y : FLOOR_Y;
     mesh.position.set(spec.x, y, spec.z);
-    mesh.rotation.y = (i * 0.9) % (Math.PI * 2);
+    mesh.rotation.y = ((i % 5) - 2) * 0.14;
     scene.add(mesh);
     return {
       id: i,
@@ -743,23 +743,23 @@ function prizeSpheres(p) {
     part,
   });
   const list = [
-    place(0, 0.2 * s, 0, 0.21 * s, "body"),
-    place(0, 0.42 * s, 0.02 * s, 0.17 * s, "head"),
-    place(-0.2 * s, 0.2 * s, 0.02 * s, 0.08 * s, "body"),
-    place(0.2 * s, 0.2 * s, 0.02 * s, 0.08 * s, "body"),
+    place(0, 0.13 * s, 0, 0.15 * s, "body"),
+    place(0, 0.41 * s, 0.02 * s, 0.23 * s, "head"),
+    place(-0.15 * s, 0.14 * s, 0.03 * s, 0.055 * s, "body"),
+    place(0.15 * s, 0.14 * s, 0.03 * s, 0.055 * s, "body"),
   ];
   if (p.ear === "tall") {
-    list.push(place(-0.07 * s, 0.68 * s, 0, 0.08 * s, "ear"));
-    list.push(place(0.07 * s, 0.68 * s, 0, 0.08 * s, "ear"));
+    list.push(place(-0.08 * s, 0.74 * s, 0, 0.09 * s, "ear"));
+    list.push(place(0.08 * s, 0.74 * s, 0, 0.09 * s, "ear"));
   } else if (p.ear === "long") {
-    list.push(place(-0.18 * s, 0.32 * s, 0, 0.09 * s, "ear"));
-    list.push(place(0.18 * s, 0.32 * s, 0, 0.09 * s, "ear"));
+    list.push(place(-0.32 * s, 0.36 * s, 0, 0.11 * s, "ear"));
+    list.push(place(0.32 * s, 0.36 * s, 0, 0.11 * s, "ear"));
   } else if (p.ear === "pony") {
-    list.push(place(-0.08 * s, 0.58 * s, 0, 0.06 * s, "ear"));
-    list.push(place(0.08 * s, 0.58 * s, 0, 0.06 * s, "ear"));
+    list.push(place(-0.09 * s, 0.6 * s, 0, 0.055 * s, "ear"));
+    list.push(place(0.09 * s, 0.6 * s, 0, 0.055 * s, "ear"));
   } else {
-    list.push(place(-0.13 * s, 0.55 * s, 0, 0.075 * s, "ear"));
-    list.push(place(0.13 * s, 0.55 * s, 0, 0.075 * s, "ear"));
+    list.push(place(-0.13 * s, 0.58 * s, 0, 0.07 * s, "ear"));
+    list.push(place(0.13 * s, 0.58 * s, 0, 0.07 * s, "ear"));
   }
   return list;
 }
@@ -1703,23 +1703,32 @@ function saveSeriesId(id) {
 
 function rewriteClawText(text) {
   const n = (kind) => dollOf(seriesId, kind).name;
-  return String(text || "")
-    .replaceAll("粉紅小豬", n("pig"))
-    .replaceAll("藍色兔子", n("rabbit"))
-    .replaceAll("小藍兔", n("rabbit"))
-    .replaceAll("藍兔", n("rabbit"))
-    .replaceAll("紅兔", n("rabbit"))
-    .replaceAll("黃色小狗", n("dog"))
-    .replaceAll("後排小狗", n("dog"))
-    .replaceAll("大熊", n("bear"))
-    .replaceAll("小熊", n("bear"))
-    .replaceAll("小豬", n("pig"))
-    .replaceAll("兔子", n("rabbit"))
-    .replaceAll("小狗", n("dog"))
-    .replaceAll("熊", n("bear"))
-    .replaceAll("兔", n("rabbit"))
-    .replaceAll("狗", n("dog"))
-    .replaceAll("豬", n("pig"));
+  const pairs = [
+    ["粉紅小豬", n("pig")],
+    ["藍色兔子", n("rabbit")],
+    ["小藍兔", n("rabbit")],
+    ["藍兔", n("rabbit")],
+    ["紅兔", n("rabbit")],
+    ["黃色小狗", n("dog")],
+    ["後排小狗", n("dog")],
+    ["大熊", n("bear")],
+    ["小熊", n("bear")],
+    ["小豬", n("pig")],
+    ["兔子", n("rabbit")],
+    ["小狗", n("dog")],
+    ["熊", n("bear")],
+    ["兔", n("rabbit")],
+    ["狗", n("dog")],
+    ["豬", n("pig")],
+  ];
+  let out = String(text || "");
+  pairs.forEach(([from], i) => {
+    out = out.replaceAll(from, `\u0000${i}\u0000`);
+  });
+  pairs.forEach(([, to], i) => {
+    out = out.replaceAll(`\u0000${i}\u0000`, to);
+  });
+  return out;
 }
 
 function renderSeriesList() {

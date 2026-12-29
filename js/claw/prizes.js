@@ -1,212 +1,407 @@
-/** 夾娃娃系列：簡化絨毛造型，方便夾取 */
+/** 夾娃娃系列：Q 版大頭絨毛，方便夾取 */
 import * as THREE from "three";
 
-function fur(color) {
+function fur(color, roughness = 0.86) {
   return new THREE.MeshStandardMaterial({
     color,
-    roughness: 0.94,
-    metalness: 0.02,
+    roughness,
+    metalness: 0.01,
   });
 }
 
 function dark(color) {
   return new THREE.MeshStandardMaterial({
     color,
-    roughness: 0.55,
+    roughness: 0.38,
     metalness: 0.04,
   });
 }
 
-function addEye(parent, x, y, z, s = 1, pupil = 0x2a2118) {
-  const white = new THREE.Mesh(new THREE.SphereGeometry(0.045 * s, 12, 10), fur(0xfffaf4));
-  white.position.set(x, y, z);
-  parent.add(white);
-  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.026 * s, 10, 8), dark(pupil));
-  eye.position.set(x, y, z + 0.028 * s);
-  parent.add(eye);
-  const shine = new THREE.Mesh(new THREE.SphereGeometry(0.01 * s, 8, 6), fur(0xffffff));
-  shine.position.set(x + 0.01 * s, y + 0.012 * s, z + 0.04 * s);
-  parent.add(shine);
-}
-
-function addBlush(parent, x, y, z) {
-  const blush = new THREE.Mesh(
-    new THREE.SphereGeometry(0.035, 10, 8),
-    new THREE.MeshStandardMaterial({ color: 0xff8aa0, roughness: 1, transparent: true, opacity: 0.7 }),
-  );
-  blush.scale.set(1.15, 0.55, 0.4);
-  blush.position.set(x, y, z);
-  parent.add(blush);
-}
-
-function ball(parent, mat, x, y, z, r, sx = 1, sy = 1, sz = 1) {
-  const m = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 12), mat);
+function ball(parent, mat, x, y, z, r, sx = 1, sy = 1, sz = 1, seg = 20) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r, seg, Math.max(14, seg - 4)), mat);
   m.scale.set(sx, sy, sz);
   m.position.set(x, y, z);
   parent.add(m);
   return m;
 }
 
-function baseBody(g, bodyMat, headMat) {
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.2, 18, 14), bodyMat);
+function capsule(parent, mat, x, y, z, r, len, rx = 0, ry = 0, rz = 0) {
+  const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 6, 12), mat);
+  m.position.set(x, y, z);
+  m.rotation.set(rx, ry, rz);
+  parent.add(m);
+  return m;
+}
+
+function addEye(parent, x, y, z, s = 1, iris = 0x3a2a55) {
+  ball(parent, fur(0xfffdf8, 0.28), x, y, z, 0.062 * s, 1, 1.18, 0.7, 18);
+  ball(parent, dark(iris), x, y - 0.006 * s, z + 0.03 * s, 0.042 * s, 1, 1.2, 0.52, 16);
+  ball(parent, dark(0x1a1410), x, y - 0.006 * s, z + 0.044 * s, 0.024 * s, 1, 1.12, 0.48, 12);
+  ball(parent, fur(0xffffff, 0.12), x - 0.016 * s, y + 0.02 * s, z + 0.052 * s, 0.016 * s, 1, 1, 0.55, 10);
+  ball(parent, fur(0xffffff, 0.12), x + 0.016 * s, y - 0.012 * s, z + 0.05 * s, 0.008 * s, 1, 1, 0.55, 8);
+}
+
+function addBlush(parent, x, y, z, s = 1) {
+  ball(
+    parent,
+    new THREE.MeshStandardMaterial({ color: 0xff8aa0, roughness: 1, transparent: true, opacity: 0.78 }),
+    x,
+    y,
+    z,
+    0.042 * s,
+    1.35,
+    0.62,
+    0.32,
+    12,
+  );
+}
+
+function addMouth(parent, y, z, color = 0x5a3a32, s = 1) {
+  const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.03 * s, 0.007 * s, 8, 16, Math.PI), dark(color));
+  mouth.rotation.x = Math.PI;
+  mouth.position.set(0, y, z);
+  parent.add(mouth);
+}
+
+function chibiBody(g, bodyMat, headMat) {
+  const body = ball(g, bodyMat, 0, 0.12, 0, 0.118, 1.12, 0.86, 0.96, 22);
   body.name = "body";
-  body.scale.set(1.05, 0.95, 0.95);
-  body.position.y = 0.2;
-  g.add(body);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 18, 14), headMat || bodyMat);
+  ball(g, bodyMat, 0, 0.23, 0.01, 0.068, 1.15, 0.62, 0.9);
+  const head = ball(g, headMat || bodyMat, 0, 0.41, 0.012, 0.236, 1.06, 1.0, 0.98, 26);
   head.name = "head";
-  head.position.set(0, 0.42, 0.02);
-  g.add(head);
-  ball(g, bodyMat, -0.2, 0.2, 0.02, 0.1, 0.7, 1.05, 0.7);
-  ball(g, bodyMat, 0.2, 0.2, 0.02, 0.1, 0.7, 1.05, 0.7);
-  ball(g, bodyMat, -0.1, 0.06, 0.08, 0.1, 0.85, 0.55, 1.05);
-  ball(g, bodyMat, 0.1, 0.06, 0.08, 0.1, 0.85, 0.55, 1.05);
+  ball(g, bodyMat, -0.15, 0.135, 0.03, 0.046, 0.7, 1.05, 0.7);
+  ball(g, bodyMat, 0.15, 0.135, 0.03, 0.046, 0.7, 1.05, 0.7);
+  ball(g, bodyMat, -0.062, 0.036, 0.055, 0.048, 1.08, 0.46, 1.18);
+  ball(g, bodyMat, 0.062, 0.036, 0.055, 0.048, 1.08, 0.46, 1.18);
+}
+
+function bow(g, color, y, z, s = 1) {
+  const mat = fur(color, 0.62);
+  ball(g, mat, -0.046 * s, y, z, 0.036 * s, 1.3, 0.7, 0.42);
+  ball(g, mat, 0.046 * s, y, z, 0.036 * s, 1.3, 0.7, 0.42);
+  ball(g, mat, 0, y, z + 0.014 * s, 0.018 * s);
+}
+
+function ribbon(g, color, y, z) {
+  const mat = fur(color, 0.58);
+  ball(g, mat, 0, y, z, 0.07, 1.55, 0.38, 0.42);
+  bow(g, color, y + 0.01, z + 0.03, 1.05);
+  bow(g, color, 0.605, 0.1, 1.25);
+}
+
+function floppyEar(g, mat, inner, sx, len, radius) {
+  const ear = new THREE.Group();
+  ear.position.set(sx * 0.17, 0.43, -0.015);
+  ear.rotation.z = sx * 1.12;
+  ear.rotation.x = 0.18;
+  const drop = len * 0.5 + radius;
+  capsule(ear, mat, 0, -drop, 0, radius, len);
+  capsule(ear, inner, 0, -drop + 0.01, radius * 0.55, radius * 0.46, len * 0.72);
+  g.add(ear);
 }
 
 function glasses(g) {
-  const frame = dark(0x1d2430);
+  const frame = dark(0x1c2838);
   for (const sx of [-1, 1]) {
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.008, 8, 16), frame);
-    rim.position.set(sx * 0.06, 0.455, 0.175);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.014, 8, 20), frame);
+    rim.position.set(sx * 0.078, 0.4, 0.228);
     g.add(rim);
+    ball(
+      g,
+      new THREE.MeshStandardMaterial({
+        color: 0xd7f1ff,
+        roughness: 0.12,
+        metalness: 0.04,
+        transparent: true,
+        opacity: 0.22,
+      }),
+      sx * 0.078,
+      0.4,
+      0.22,
+      0.056,
+      1,
+      1,
+      0.18,
+      12,
+    );
   }
-  const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.008, 0.008), frame);
-  bridge.position.set(0, 0.455, 0.178);
+  const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.012, 0.012), frame);
+  bridge.position.set(0, 0.404, 0.232);
   g.add(bridge);
 }
 
-function bow(g, color, y, z) {
-  const mat = fur(color);
-  ball(g, mat, -0.035, y, z, 0.028, 1.2, 0.7, 0.5);
-  ball(g, mat, 0.035, y, z, 0.028, 1.2, 0.7, 0.5);
-  ball(g, mat, 0, y, z + 0.01, 0.016);
+function spikeHair(g, color, spots) {
+  const mat = dark(color);
+  for (const [x, y, z, r, sx, sy, sz] of spots) ball(g, mat, x, y, z, r, sx, sy, sz);
 }
 
 function buildDetective(g, kind, color) {
-  const skin = fur(0xffe0c2);
-  const cloth = fur(color);
-  baseBody(g, cloth, skin);
-  addEye(g, -0.055, 0.45, 0.15, 0.92);
-  addEye(g, 0.055, 0.45, 0.15, 0.92);
+  const skin = fur(0xffe0c4, 0.72);
+  const cloth = fur(color, 0.78);
+  chibiBody(g, cloth, skin);
+  const eyeY = 0.398;
+  const eyeZ = 0.2;
   if (kind === "bear") {
-    ball(g, dark(0x2a2118), 0, 0.56, -0.01, 0.12, 1.15, 0.45, 1);
-    glasses(g);
-    bow(g, 0xd23b3b, 0.3, 0.18);
+    addEye(g, -0.078, eyeY, eyeZ, 1.02, 0x2a4f86);
+    addEye(g, 0.078, eyeY, eyeZ, 1.02, 0x2a4f86);
   } else if (kind === "rabbit") {
-    ball(g, dark(0x5a3424), -0.12, 0.4, -0.02, 0.08, 0.7, 1.5, 0.7);
-    ball(g, dark(0x5a3424), 0.12, 0.4, -0.02, 0.08, 0.7, 1.5, 0.7);
-    ball(g, fur(0xff7aa2), 0, 0.56, 0.02, 0.05, 1.4, 0.45, 0.8);
-    addBlush(g, -0.1, 0.38, 0.14);
-    addBlush(g, 0.1, 0.38, 0.14);
-  } else if (kind === "dog") {
-    const cap = ball(g, fur(0x3f8f4a), 0, 0.56, 0.01, 0.13, 1.15, 0.45, 1.05);
-    cap.rotation.x = -0.15;
-    ball(g, fur(0x2f6d38), 0, 0.52, 0.12, 0.08, 1.3, 0.25, 0.7);
+    addEye(g, -0.078, eyeY, eyeZ, 1.08, 0x6a3d52);
+    addEye(g, 0.078, eyeY, eyeZ, 1.08, 0x6a3d52);
   } else {
-    ball(g, fur(0xf7f4ee), 0, 0.58, 0, 0.12, 1.05, 0.7, 1.05);
-    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.02, 16), fur(0xf7f4ee));
-    brim.position.set(0, 0.52, 0.01);
+    addEye(g, -0.076, eyeY, eyeZ, 1.04, 0x3a2a22);
+    addEye(g, 0.076, eyeY, eyeZ, 1.04, 0x3a2a22);
+  }
+  addBlush(g, -0.145, 0.345, 0.17);
+  addBlush(g, 0.145, 0.345, 0.17);
+  addMouth(g, 0.332, 0.208);
+  ball(g, cloth, 0, 0.255, 0.03, 0.078, 1.35, 0.42, 0.72);
+
+  if (kind === "bear") {
+    spikeHair(g, 0x241c16, [
+      [0, 0.6, -0.02, 0.15, 1.2, 0.62, 1.05],
+      [-0.12, 0.56, 0.04, 0.07, 0.7, 1.05, 0.7],
+      [0.12, 0.555, 0.03, 0.068, 0.65, 1.0, 0.65],
+      [-0.08, 0.545, 0.14, 0.055, 0.55, 1.15, 0.42],
+      [-0.01, 0.56, 0.155, 0.05, 0.7, 0.95, 0.38],
+      [0.08, 0.54, 0.14, 0.048, 0.5, 1.05, 0.38],
+      [0.02, 0.64, 0.02, 0.055, 0.45, 0.9, 0.45],
+    ]);
+    glasses(g);
+    bow(g, 0xd23b3b, 0.262, 0.15, 1.15);
+    ball(g, fur(0xf7f9fc, 0.7), 0, 0.245, 0.125, 0.048, 1.15, 0.62, 0.32);
+  } else if (kind === "rabbit") {
+    spikeHair(g, 0x6a3b2a, [
+      [0, 0.585, -0.03, 0.175, 1.18, 0.7, 1.08],
+      [-0.17, 0.36, -0.01, 0.07, 0.62, 1.85, 0.55],
+      [0.17, 0.36, -0.01, 0.07, 0.62, 1.85, 0.55],
+      [0, 0.535, 0.15, 0.1, 1.35, 0.38, 0.38],
+      [-0.1, 0.5, 0.13, 0.055, 0.7, 0.7, 0.4],
+      [0.11, 0.5, 0.12, 0.05, 0.65, 0.65, 0.38],
+    ]);
+    ball(g, fur(0xff7aa2, 0.6), 0.13, 0.545, 0.09, 0.038, 1.35, 0.62, 0.48);
+    ball(g, fur(0xffd0dc, 0.7), 0, 0.238, 0.125, 0.055, 1.25, 0.5, 0.28);
+  } else if (kind === "dog") {
+    spikeHair(g, 0x3a2a22, [
+      [0, 0.575, -0.02, 0.145, 1.15, 0.48, 1.02],
+      [-0.11, 0.55, 0.06, 0.06, 0.7, 0.7, 0.55],
+      [0.1, 0.545, 0.05, 0.055, 0.65, 0.65, 0.5],
+    ]);
+    const cap = ball(g, fur(0x3f9a4c, 0.7), 0, 0.59, 0.01, 0.168, 1.14, 0.4, 1.08);
+    cap.rotation.x = -0.08;
+    ball(g, fur(0x2d7340, 0.7), 0, 0.545, 0.17, 0.1, 1.45, 0.2, 0.72);
+    ball(g, fur(0xf4f1e4, 0.7), 0, 0.242, 0.125, 0.042, 1.35, 0.38, 0.28);
+  } else {
+    spikeHair(g, 0x2a3144, [
+      [0, 0.56, -0.02, 0.13, 1.12, 0.38, 1],
+      [-0.1, 0.54, 0.05, 0.05, 0.6, 0.55, 0.45],
+    ]);
+    ball(g, fur(0xf7f4ee, 0.62), 0, 0.615, 0, 0.125, 1.02, 0.78, 1.02);
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.205, 0.02, 24), fur(0xf7f4ee, 0.62));
+    brim.position.set(0, 0.528, 0.012);
     g.add(brim);
-    ball(g, fur(0x3d6fd8), 0.02, 0.3, 0.18, 0.03, 1.6, 0.4, 0.4);
+    ball(g, fur(0x3d6fd8, 0.55), 0.02, 0.55, 0.13, 0.028, 1.9, 0.38, 0.38);
+    const cape = ball(g, fur(0xf4f7fb, 0.7), 0, 0.15, -0.11, 0.125, 1.2, 1.05, 0.32);
+    cape.rotation.x = 0.18;
+    const mono = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.008, 8, 16), dark(0xd8dee8));
+    mono.position.set(0.078, 0.4, 0.214);
+    g.add(mono);
   }
 }
 
-function buildLongEar(g, color, accent) {
-  const white = fur(0xfffdf8);
-  baseBody(g, white, white);
-  addEye(g, -0.055, 0.45, 0.15, 1, 0x3d7ec9);
-  addEye(g, 0.055, 0.45, 0.15, 1, 0x3d7ec9);
-  addBlush(g, -0.11, 0.38, 0.13);
-  addBlush(g, 0.11, 0.38, 0.13);
-  ball(g, fur(0xffb7c2), 0, 0.39, 0.175, 0.02);
-  for (const sx of [-1, 1]) {
-    const ear = ball(g, white, sx * 0.16, 0.34, -0.02, 0.07, 0.55, 2.4, 0.38);
-    ear.rotation.z = sx * 0.85;
-    const inn = ball(g, fur(0xffd0d8), sx * 0.17, 0.33, 0.01, 0.035, 0.45, 1.8, 0.3);
-    inn.rotation.z = sx * 0.85;
-  }
-  const tail = ball(g, white, 0.02, 0.16, -0.2, 0.07, 1.1, 0.7, 0.7);
-  tail.rotation.z = 0.6;
-  if (accent) bow(g, color, 0.52, 0.12);
+function buildLongEar(g, kind, color, accent) {
+  const white = fur(0xfff8f2, 0.9);
+  chibiBody(g, white, white);
+  addEye(g, -0.078, 0.4, 0.205, 1.18, 0x3d9adf);
+  addEye(g, 0.078, 0.4, 0.205, 1.18, 0x3d9adf);
+  addBlush(g, -0.15, 0.342, 0.172, 1.12);
+  addBlush(g, 0.15, 0.342, 0.172, 1.12);
+  ball(g, fur(0xffb0be, 0.55), 0, 0.352, 0.228, 0.02, 1.25, 0.78, 0.7);
+  addMouth(g, 0.326, 0.214, 0xc47a88, 0.9);
+  ribbon(g, color, 0.248, 0.12);
+
+  const earLen = kind === "pig" ? 0.14 : 0.28;
+  const earR = kind === "pig" ? 0.046 : 0.058;
+  for (const sx of [-1, 1]) floppyEar(g, white, fur(0xffc9d4, 0.8), sx, earLen, earR);
+
+  const curl = [
+    [0.04, 0.12, -0.16, 0.062],
+    [0.1, 0.15, -0.175, 0.052],
+    [0.13, 0.2, -0.16, 0.044],
+    [0.1, 0.235, -0.14, 0.036],
+    [0.055, 0.21, -0.13, 0.03],
+  ];
+  for (const [x, y, z, r] of curl) ball(g, white, x, y, z, r);
+  if (accent) bow(g, color, 0.575, 0.06, 1.2);
 }
 
 function buildPony(g, kind, color) {
-  const bodyMat = fur(color);
-  baseBody(g, bodyMat, bodyMat);
-  addEye(g, -0.05, 0.46, 0.16, 1.15, kind === "rabbit" ? 0xc43b6a : 0x3a2a55);
-  addEye(g, 0.05, 0.46, 0.16, 1.15, kind === "rabbit" ? 0xc43b6a : 0x3a2a55);
-  ball(g, bodyMat, 0, 0.38, 0.16, 0.07, 0.9, 0.7, 1.1);
+  const bodyMat = fur(color, 0.84);
+  const body = ball(g, bodyMat, 0, 0.145, -0.01, 0.13, 1.18, 0.86, 1.28, 22);
+  body.name = "body";
+  ball(g, bodyMat, 0, 0.25, 0.02, 0.07, 1.05, 0.6, 0.9);
+  const head = ball(g, bodyMat, 0, 0.41, 0.035, 0.22, 1.06, 0.98, 1.02, 24);
+  head.name = "head";
+  for (const [x, z] of [
+    [-0.075, 0.07],
+    [0.075, 0.07],
+    [-0.075, -0.09],
+    [0.075, -0.09],
+  ]) {
+    ball(g, bodyMat, x, 0.042, z, 0.042, 0.82, 0.62, 0.9);
+  }
+  const iris = kind === "rabbit" ? 0xd23b62 : kind === "dog" ? 0x3d7ad6 : kind === "pig" ? 0x3f8a46 : 0x5a3a9a;
+  addEye(g, -0.072, 0.412, 0.215, 1.22, iris);
+  addEye(g, 0.072, 0.412, 0.215, 1.22, iris);
+  addBlush(g, -0.135, 0.35, 0.168);
+  addBlush(g, 0.135, 0.35, 0.168);
+  ball(g, bodyMat, 0, 0.338, 0.215, 0.072, 0.95, 0.68, 0.82);
+  ball(g, dark(0x5a3a48), -0.022, 0.338, 0.275, 0.009);
+  ball(g, dark(0x5a3a48), 0.022, 0.338, 0.275, 0.009);
+  addMouth(g, 0.308, 0.245, 0x5a3a32, 0.85);
   for (const sx of [-1, 1]) {
-    const ear = ball(g, bodyMat, sx * 0.08, 0.58, 0, 0.045, 0.7, 1.3, 0.45);
-    ear.rotation.z = sx * -0.3;
+    capsule(g, bodyMat, sx * 0.085, 0.6, 0.015, 0.032, 0.07, 0, 0, sx * -0.28);
+    capsule(g, fur(0xffd0dc, 0.75), sx * 0.085, 0.598, 0.038, 0.016, 0.045, 0, 0, sx * -0.28);
   }
   const maneColors =
     kind === "rabbit"
       ? [0xe23b4a, 0xf0a03a, 0xf2d24a, 0x4caf62, 0x3d7ad6, 0x7a4ad6]
       : kind === "dog"
-        ? [0xff8ec8, 0xffb0d8, 0xff7ab8]
+        ? [0xff8ec8, 0xffb0d8, 0xff7ab8, 0xffc4e4, 0xff9ad0]
         : kind === "pig"
-          ? [0xf2d48a, 0xe8c06a]
-          : [0x3a2a78, 0x6a4ad0, 0xe070c8];
+          ? [0xf2d48a, 0xe8c06a, 0xf6e2b0, 0xf0c878]
+          : [0x3a2a78, 0x6a4ad0, 0xe070c8, 0x8a62e0, 0x5a48c8];
   maneColors.forEach((c, i) => {
-    ball(g, fur(c), -0.02 + (i % 2) * 0.05, 0.56 - i * 0.015, -0.08 - i * 0.012, 0.055, 0.8, 1.1, 0.7);
+    capsule(g, fur(c, 0.78), -0.03 + (i % 2) * 0.06, 0.62 - i * 0.012, -0.02 - i * 0.018, 0.038, 0.12, 0.35, 0, (i - 2) * 0.14);
   });
-  ball(g, fur(maneColors[0]), 0.12, 0.22, -0.16, 0.06, 0.7, 1.3, 0.7);
-  if (kind === "bear") ball(g, fur(0xf2d48a), 0, 0.28, 0.18, 0.025);
+  maneColors.forEach((c, i) => {
+    capsule(g, fur(c, 0.78), 0.12 + (i % 2) * 0.02, 0.2 - i * 0.012, -0.18 - i * 0.012, 0.03, 0.07, 0.9, 0.2, 0.3);
+  });
+  if (kind === "bear") {
+    ball(g, fur(0xf2d48a, 0.55), 0.0, 0.5, 0.2, 0.028, 0.45, 1.3, 0.3);
+    ball(g, fur(0xf2d48a, 0.55), 0, 0.175, 0.145, 0.03);
+  }
+  if (kind === "dog") {
+    for (const [x, y] of [
+      [-0.1, 0.2],
+      [0.02, 0.16],
+      [0.11, 0.21],
+    ]) {
+      ball(g, fur(0xfff1a8, 0.5), x, y, 0.13, 0.022);
+    }
+  }
+  if (kind === "pig") ball(g, fur(0xf0c878, 0.55), 0.08, 0.175, 0.14, 0.026);
 }
 
 function buildCritter(g, kind, color) {
-  const bodyMat = fur(kind === "rabbit" ? 0xf6e27a : kind === "dog" ? 0xf4f7fb : kind === "pig" ? 0xf3d56a : 0xfff8f2);
-  baseBody(g, bodyMat, bodyMat);
-  addEye(g, -0.05, 0.45, 0.155, 1.05);
-  addEye(g, 0.05, 0.45, 0.155, 1.05);
-  ball(g, dark(0x3a2a22), 0, 0.4, 0.175, 0.012);
-  addBlush(g, -0.1, 0.385, 0.14);
-  addBlush(g, 0.1, 0.385, 0.14);
+  const palette = {
+    bear: 0xfff8f2,
+    rabbit: 0xf6e27a,
+    dog: 0xf7fbff,
+    pig: 0xf3d56a,
+  };
+  const bodyMat = fur(palette[kind] || 0xfff8f2, 0.9);
+  const body = ball(g, bodyMat, 0, 0.155, 0, 0.168, 1.08, 1.0, 0.96, 24);
+  body.name = "body";
+  const head = ball(g, bodyMat, 0, 0.4, 0.012, 0.2, 1.08, 0.98, 0.96, 24);
+  head.name = "head";
+  ball(g, bodyMat, -0.145, 0.145, 0.03, 0.046, 0.68, 1.0, 0.68);
+  ball(g, bodyMat, 0.145, 0.145, 0.03, 0.046, 0.68, 1.0, 0.68);
+  ball(g, bodyMat, -0.06, 0.038, 0.05, 0.046, 1.0, 0.46, 1.05);
+  ball(g, bodyMat, 0.06, 0.038, 0.05, 0.046, 1.0, 0.46, 1.05);
+  addEye(g, -0.062, 0.4, 0.185, 1.05, 0x2a2118);
+  addEye(g, 0.062, 0.4, 0.185, 1.05, 0x2a2118);
+  addBlush(g, -0.125, 0.342, 0.15);
+  addBlush(g, 0.125, 0.342, 0.15);
+  ball(g, dark(0x3a2a22), 0, 0.352, 0.208, 0.011);
+  addMouth(g, 0.326, 0.192, 0x5a3a32, 0.82);
+  ribbon(g, color, 0.24, 0.13);
+
   if (kind === "rabbit") {
     for (const sx of [-1, 1]) {
-      ball(g, bodyMat, sx * 0.07, 0.66, -0.01, 0.05, 0.65, 2.1, 0.5);
+      capsule(g, bodyMat, sx * 0.078, 0.72, -0.01, 0.044, 0.28, 0.04, 0, sx * 0.1);
+      capsule(g, fur(0xffd0a8, 0.8), sx * 0.078, 0.715, 0.02, 0.02, 0.2, 0.04, 0, sx * 0.1);
     }
+    addMouth(g, 0.318, 0.196, 0x8a4a32, 1.05);
   } else if (kind === "dog") {
-    ball(g, fur(0x5d7ea8), -0.08, 0.52, 0.08, 0.07, 1.1, 0.7, 0.4);
-    for (const sx of [-1, 1]) ball(g, bodyMat, sx * 0.12, 0.56, 0, 0.055, 1, 1.15, 0.45);
+    ball(g, fur(0x5d7ea8, 0.8), -0.08, 0.5, 0.12, 0.09, 1.2, 0.72, 0.32);
+    ball(g, fur(0x5d7ea8, 0.8), 0.03, 0.545, 0.1, 0.062, 1.05, 0.55, 0.28);
+    ball(g, fur(0x5d7ea8, 0.8), 0.0, 0.575, 0.04, 0.04, 0.7, 0.9, 0.35);
+    for (const sx of [-1, 1]) {
+      capsule(g, bodyMat, sx * 0.145, 0.575, 0, 0.04, 0.055, 0, 0, sx * 0.35);
+      ball(g, fur(0xffd0dc, 0.8), sx * 0.148, 0.57, 0.028, 0.024, 0.7, 0.85, 0.28);
+    }
   } else if (kind === "pig") {
-    ball(g, fur(color), 0, 0.2, 0.16, 0.05, 1.4, 0.8, 0.4);
+    for (const sx of [-1, 1]) {
+      ball(g, bodyMat, sx * 0.13, 0.545, 0, 0.05, 1.05, 0.95, 0.42);
+      ball(g, fur(0xffe7a8, 0.8), sx * 0.13, 0.545, 0.024, 0.026);
+    }
+    ball(g, fur(0xfff4c8, 0.75), 0, 0.175, 0.145, 0.062, 1.35, 0.8, 0.32);
   } else {
-    ball(g, bodyMat, 0, 0.56, 0, 0.04, 1.4, 0.5, 0.6);
+    for (const sx of [-1, 1]) {
+      capsule(g, bodyMat, sx * 0.12, 0.575, -0.01, 0.028, 0.07, 0, 0, sx * 0.22);
+      ball(g, fur(0xffe0d0, 0.8), sx * 0.122, 0.57, 0.016, 0.016);
+    }
+    ball(g, bodyMat, 0, 0.575, -0.01, 0.04, 1.4, 0.42, 0.5);
   }
 }
 
 function buildCorner(g, kind, color) {
   if (kind === "rabbit") {
-    const navy = fur(0x2c3d55);
-    const white = fur(0xfffdf8);
-    baseBody(g, navy, white);
-    addEye(g, -0.05, 0.45, 0.15);
-    addEye(g, 0.05, 0.45, 0.15);
-    ball(g, fur(0xf0b429), 0, 0.4, 0.17, 0.028, 1.3, 0.6, 0.8);
-    ball(g, white, 0, 0.2, 0.16, 0.1, 1.1, 1.2, 0.35);
+    const navy = fur(0x2c3d55, 0.84);
+    const white = fur(0xfffdf8, 0.88);
+    const body = ball(g, navy, 0, 0.16, 0, 0.16, 1.02, 1.08, 0.92, 22);
+    body.name = "body";
+    const head = ball(g, white, 0, 0.4, 0.015, 0.185, 1.04, 0.96, 0.96, 22);
+    head.name = "head";
+    ball(g, navy, 0, 0.505, -0.02, 0.165, 1.08, 0.48, 1.02);
+    addEye(g, -0.058, 0.405, 0.175, 0.95, 0x243044);
+    addEye(g, 0.058, 0.405, 0.175, 0.95, 0x243044);
+    addBlush(g, -0.11, 0.35, 0.145, 0.85);
+    addBlush(g, 0.11, 0.35, 0.145, 0.85);
+    ball(g, fur(0xf0b429, 0.6), 0, 0.348, 0.19, 0.03, 1.4, 0.52, 0.78);
+    ball(g, white, 0, 0.17, 0.14, 0.105, 1.05, 1.15, 0.3);
+    ball(g, fur(0xf0b429, 0.6), -0.055, 0.032, 0.085, 0.038, 1.25, 0.38, 0.85);
+    ball(g, fur(0xf0b429, 0.6), 0.055, 0.032, 0.085, 0.038, 1.25, 0.38, 0.85);
+    ribbon(g, color, 0.255, 0.12);
     return;
   }
   if (kind === "pig") {
-    const coat = fur(0xe7b15a);
-    baseBody(g, coat, coat);
-    addEye(g, -0.045, 0.44, 0.15, 0.85);
-    addEye(g, 0.045, 0.44, 0.15, 0.85);
-    ball(g, fur(0xf6d7a2), 0.08, 0.16, 0.12, 0.04);
+    const coat = fur(0xe7b15a, 0.88);
+    const crust = fur(0xc9843a, 0.8);
+    const body = ball(g, coat, 0, 0.13, 0, 0.15, 1.48, 0.68, 0.95, 22);
+    body.name = "body";
+    const head = ball(g, coat, 0, 0.32, 0.02, 0.145, 1.32, 0.78, 0.9, 22);
+    head.name = "head";
+    ball(g, crust, 0, 0.145, 0.02, 0.162, 1.34, 0.22, 0.95);
+    addEye(g, -0.048, 0.355, 0.145, 0.82, 0x3a2a22);
+    addEye(g, 0.048, 0.355, 0.145, 0.82, 0x3a2a22);
+    addBlush(g, -0.1, 0.31, 0.12, 0.8);
+    addBlush(g, 0.1, 0.31, 0.12, 0.8);
+    addMouth(g, 0.292, 0.15, 0x6a4030, 0.7);
+    ball(g, fur(0x7cbc62, 0.75), 0.1, 0.13, 0.12, 0.032, 1.3, 0.45, 0.7);
+    ribbon(g, color, 0.22, 0.13);
     return;
   }
-  const bodyMat = fur(kind === "dog" ? 0xf4f1ea : color || 0xfffdf8);
-  baseBody(g, bodyMat, bodyMat);
-  addEye(g, -0.05, 0.45, 0.15);
-  addEye(g, 0.05, 0.45, 0.15);
-  addBlush(g, -0.1, 0.38, 0.13);
-  addBlush(g, 0.1, 0.38, 0.13);
+  const bodyMat = fur(kind === "dog" ? 0xf4f1ea : 0xfffdf8, 0.9);
+  chibiBody(g, bodyMat, bodyMat);
+  addEye(g, -0.064, 0.398, 0.2, 0.98, 0x3a2e28);
+  addEye(g, 0.064, 0.398, 0.2, 0.98, 0x3a2e28);
+  addBlush(g, -0.13, 0.34, 0.165);
+  addBlush(g, 0.13, 0.34, 0.165);
+  addMouth(g, 0.326, 0.205, 0x5a4030, 0.8);
+  ribbon(g, color, 0.248, 0.12);
   if (kind === "dog") {
-    for (const sx of [-1, 1]) ball(g, bodyMat, sx * 0.12, 0.56, 0, 0.055, 1, 1.2, 0.45);
-    ball(g, fur(0xf0a0b0), 0, 0.39, 0.17, 0.018);
+    for (const sx of [-1, 1]) {
+      capsule(g, bodyMat, sx * 0.13, 0.595, 0, 0.042, 0.06, 0, 0, sx * 0.4);
+      ball(g, fur(0xffd0dc, 0.8), sx * 0.132, 0.59, 0.026, 0.024, 0.7, 0.8, 0.28);
+    }
+    ball(g, fur(0xf0a0b0, 0.55), 0, 0.352, 0.22, 0.016);
   } else {
-    for (const sx of [-1, 1]) ball(g, bodyMat, sx * 0.12, 0.56, 0, 0.06);
+    for (const sx of [-1, 1]) {
+      ball(g, bodyMat, sx * 0.145, 0.575, -0.01, 0.068);
+      ball(g, fur(0xffe0c8, 0.8), sx * 0.145, 0.575, 0.032, 0.034);
+    }
+    ball(g, fur(0x5a4030, 0.5), 0, 0.352, 0.222, 0.016);
   }
 }
 
@@ -292,7 +487,7 @@ export function createPlush(kind, color, scale = 1, seriesId = "conan") {
   const g = new THREE.Group();
   const doll = dollOf(seriesId, kind);
   if (doll.build === "detective") buildDetective(g, kind, color);
-  else if (doll.build === "longEar") buildLongEar(g, color, doll.accent);
+  else if (doll.build === "longEar") buildLongEar(g, kind, color, doll.accent);
   else if (doll.build === "pony") buildPony(g, kind, color);
   else if (doll.build === "critter") buildCritter(g, kind, color);
   else buildCorner(g, kind, color);
@@ -307,5 +502,5 @@ export function createPlush(kind, color, scale = 1, seriesId = "conan") {
 }
 
 export function plushRadius(scale = 1) {
-  return 0.2 * scale;
+  return 0.23 * scale;
 }
