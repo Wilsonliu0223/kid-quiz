@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { getSelectedChild } from "../store.js";
 import { CLAW_LEVELS, CLAW_LEVEL_COUNT, clawLevelById } from "./levels.js?v=claw-v15";
-import { CLAW_SERIES, createPlush, dollOf, plushRadius, seriesById } from "./prizes.js?v=claw-v20";
+import { CLAW_SERIES, createPlush, dollOf, plushRadius, seriesById } from "./prizes.js?v=claw-v24";
 
 const $ = (sel) => document.querySelector(sel);
 const SERIES_KEY = "kid-quiz-claw-series";
@@ -777,8 +777,8 @@ function prizeSpheres(p) {
     list.push(place(-0.08 * s, 0.74 * s, 0, 0.09 * s, "ear"));
     list.push(place(0.08 * s, 0.74 * s, 0, 0.09 * s, "ear"));
   } else if (p.ear === "long") {
-    list.push(place(-0.32 * s, 0.36 * s, 0, 0.11 * s, "ear"));
-    list.push(place(0.32 * s, 0.36 * s, 0, 0.11 * s, "ear"));
+    list.push(place(-0.26 * s, 0.28 * s, 0, 0.12 * s, "ear"));
+    list.push(place(0.26 * s, 0.28 * s, 0, 0.12 * s, "ear"));
   } else if (p.ear === "pony") {
     list.push(place(-0.09 * s, 0.6 * s, 0, 0.055 * s, "ear"));
     list.push(place(0.09 * s, 0.6 * s, 0, 0.055 * s, "ear"));
