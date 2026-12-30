@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { getSelectedChild } from "../store.js";
 import { CLAW_LEVELS, CLAW_LEVEL_COUNT, clawLevelById } from "./levels.js?v=claw-v15";
-import { CLAW_SERIES, createPlush, dollOf, plushRadius, seriesById } from "./prizes.js?v=claw-v16";
+import { CLAW_SERIES, createPlush, dollOf, plushRadius, seriesById } from "./prizes.js?v=claw-v20";
 
 const $ = (sel) => document.querySelector(sel);
 const SERIES_KEY = "kid-quiz-claw-series";
@@ -144,11 +144,33 @@ function ensureRenderer() {
   renderer.toneMappingExposure = 1.08;
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0x1b1430);
+  scene.environment = plushEnvironment(renderer);
   camera = new THREE.PerspectiveCamera(52, 1, 0.1, 40);
   clock = new THREE.Clock();
   buildMachine();
   window.addEventListener("resize", resize);
   return true;
+}
+
+function plushEnvironment(gl) {
+  const pmrem = new THREE.PMREMGenerator(gl);
+  const env = new THREE.Scene();
+  env.add(new THREE.HemisphereLight(0xfff6ee, 0x8a7a90, 1.1));
+  const room = new THREE.Mesh(
+    new THREE.BoxGeometry(6, 6, 6),
+    new THREE.MeshStandardMaterial({ color: 0x6d625c, roughness: 1, side: THREE.BackSide }),
+  );
+  env.add(room);
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  lamp.position.set(1.6, 2.2, 1.4);
+  env.add(lamp);
+  const tex = pmrem.fromScene(env, 0.06).texture;
+  pmrem.dispose();
+  room.geometry.dispose();
+  room.material.dispose();
+  lamp.geometry.dispose();
+  lamp.material.dispose();
+  return tex;
 }
 
 function mat(color, extra = {}) {
@@ -192,6 +214,9 @@ function buildMachine() {
   const fill = new THREE.DirectionalLight(0xdde7ff, 0.55);
   fill.position.set(-2.4, 2.2, -1.6);
   scene.add(fill);
+  const rim = new THREE.DirectionalLight(0xffe6cf, 1.25);
+  rim.position.set(-0.8, 2.1, -2.4);
+  scene.add(rim);
   const clawLight = new THREE.PointLight(0xfff4dd, 1.15, 4.2);
   clawLight.position.set(0.2, 2.05, 0.85);
   scene.add(clawLight);

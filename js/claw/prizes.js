@@ -1,24 +1,101 @@
 /** 夾娃娃系列：Q 版大頭絨毛，方便夾取 */
 import * as THREE from "three";
 
-function fur(color, roughness = 0.86) {
-  return new THREE.MeshStandardMaterial({
+const plushCache = new Map();
+let minkyBump = null;
+let minkyMap = null;
+
+function minkyTexture() {
+  if (minkyBump || typeof document === "undefined") return minkyBump;
+  const size = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  const img = ctx.createImageData(size, size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const n = Math.sin(x * 0.9) * Math.cos(y * 1.1) + Math.sin((x + y) * 0.37) * 0.6;
+      const fiber = ((x * 13 + y * 7) % 17) / 17;
+      const v = Math.max(0, Math.min(255, 128 + n * 28 + (fiber - 0.5) * 36));
+      const i = (y * size + x) * 4;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+      img.data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  minkyBump = new THREE.CanvasTexture(canvas);
+  minkyBump.wrapS = THREE.RepeatWrapping;
+  minkyBump.wrapT = THREE.RepeatWrapping;
+  minkyBump.repeat.set(3, 3);
+  minkyBump.colorSpace = THREE.NoColorSpace;
+  const colorCanvas = document.createElement("canvas");
+  colorCanvas.width = size;
+  colorCanvas.height = size;
+  const colorCtx = colorCanvas.getContext("2d");
+  const colorImg = colorCtx.createImageData(size, size);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const shade = 198 + Math.round((img.data[i] - 128) * 0.55);
+    colorImg.data[i] = colorImg.data[i + 1] = colorImg.data[i + 2] = shade;
+    colorImg.data[i + 3] = 255;
+  }
+  colorCtx.putImageData(colorImg, 0, 0);
+  minkyMap = new THREE.CanvasTexture(colorCanvas);
+  minkyMap.wrapS = THREE.RepeatWrapping;
+  minkyMap.wrapT = THREE.RepeatWrapping;
+  minkyMap.repeat.set(3, 3);
+  minkyMap.colorSpace = THREE.SRGBColorSpace;
+  return minkyBump;
+}
+
+function fur(color, roughness = 0.92) {
+  const key = `${color}:${roughness}`;
+  const hit = plushCache.get(key);
+  if (hit) return hit;
+  const base = new THREE.Color(color);
+  const sheen = base.clone().lerp(new THREE.Color(0xfff6ee), 0.62);
+  const bump = minkyTexture();
+  const mat = new THREE.MeshPhysicalMaterial({
+    color: base,
+    roughness,
+    metalness: 0,
+    sheen: 1,
+    sheenColor: sheen,
+    sheenRoughness: 0.42,
+    specularIntensity: 0.12,
+    map: minkyMap,
+    bumpMap: bump,
+    bumpScale: 0.08,
+  });
+  mat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <opaque_fragment>",
+      `float plushFres = pow(1.0 - saturate(dot(normalize(normal), normalize(vViewPosition))), 2.3);
+      outgoingLight += diffuse * plushFres * 0.38;
+      #include <opaque_fragment>`,
+    );
+  };
+  mat.customProgramCacheKey = () => "plush-rim";
+  plushCache.set(key, mat);
+  return mat;
+}
+
+function gloss(color, roughness = 0.16) {
+  return new THREE.MeshPhysicalMaterial({
     color,
     roughness,
-    metalness: 0.01,
+    metalness: 0.02,
+    clearcoat: 0.9,
+    clearcoatRoughness: 0.1,
   });
 }
 
 function dark(color) {
-  return new THREE.MeshStandardMaterial({
-    color,
-    roughness: 0.38,
-    metalness: 0.04,
-  });
+  return gloss(color, 0.22);
 }
 
-function ball(parent, mat, x, y, z, r, sx = 1, sy = 1, sz = 1, seg = 20) {
-  const m = new THREE.Mesh(new THREE.SphereGeometry(r, seg, Math.max(14, seg - 4)), mat);
+function ball(parent, mat, x, y, z, r, sx = 1, sy = 1, sz = 1, seg = 28) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r, seg, Math.max(18, seg - 6)), mat);
   m.scale.set(sx, sy, sz);
   m.position.set(x, y, z);
   parent.add(m);
@@ -26,7 +103,7 @@ function ball(parent, mat, x, y, z, r, sx = 1, sy = 1, sz = 1, seg = 20) {
 }
 
 function capsule(parent, mat, x, y, z, r, len, rx = 0, ry = 0, rz = 0) {
-  const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 6, 12), mat);
+  const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 8, 16), mat);
   m.position.set(x, y, z);
   m.rotation.set(rx, ry, rz);
   parent.add(m);
@@ -34,11 +111,11 @@ function capsule(parent, mat, x, y, z, r, len, rx = 0, ry = 0, rz = 0) {
 }
 
 function addEye(parent, x, y, z, s = 1, iris = 0x3a2a55) {
-  ball(parent, fur(0xfffdf8, 0.28), x, y, z, 0.062 * s, 1, 1.18, 0.7, 18);
-  ball(parent, dark(iris), x, y - 0.006 * s, z + 0.03 * s, 0.042 * s, 1, 1.2, 0.52, 16);
-  ball(parent, dark(0x1a1410), x, y - 0.006 * s, z + 0.044 * s, 0.024 * s, 1, 1.12, 0.48, 12);
-  ball(parent, fur(0xffffff, 0.12), x - 0.016 * s, y + 0.02 * s, z + 0.052 * s, 0.016 * s, 1, 1, 0.55, 10);
-  ball(parent, fur(0xffffff, 0.12), x + 0.016 * s, y - 0.012 * s, z + 0.05 * s, 0.008 * s, 1, 1, 0.55, 8);
+  ball(parent, gloss(0xfffdf8, 0.2), x, y, z, 0.062 * s, 1, 1.18, 0.7, 20);
+  ball(parent, gloss(iris, 0.18), x, y - 0.006 * s, z + 0.03 * s, 0.042 * s, 1, 1.2, 0.52, 18);
+  ball(parent, gloss(0x1a1410, 0.12), x, y - 0.006 * s, z + 0.044 * s, 0.024 * s, 1, 1.12, 0.48, 14);
+  ball(parent, gloss(0xffffff, 0.08), x - 0.016 * s, y + 0.02 * s, z + 0.052 * s, 0.016 * s, 1, 1, 0.55, 10);
+  ball(parent, gloss(0xffffff, 0.08), x + 0.016 * s, y - 0.012 * s, z + 0.05 * s, 0.008 * s, 1, 1, 0.55, 8);
 }
 
 function addBlush(parent, x, y, z, s = 1) {
@@ -131,7 +208,7 @@ function glasses(g) {
 }
 
 function spikeHair(g, color, spots) {
-  const mat = dark(color);
+  const mat = fur(color, 0.78);
   for (const [x, y, z, r, sx, sy, sz] of spots) ball(g, mat, x, y, z, r, sx, sy, sz);
 }
 
@@ -492,12 +569,31 @@ export function createPlush(kind, color, scale = 1, seriesId = "conan") {
   else if (doll.build === "critter") buildCritter(g, kind, color);
   else buildCorner(g, kind, color);
   g.scale.setScalar(scale);
+  const cores = [];
   g.traverse((o) => {
-    if (o.isMesh) {
-      o.castShadow = true;
-      o.receiveShadow = true;
-    }
+    if (!o.isMesh) return;
+    o.castShadow = true;
+    o.receiveShadow = true;
+    if (o.name === "head" || o.name === "body") cores.push(o);
   });
+  for (const core of cores) {
+    const tint = core.material.color.clone().lerp(new THREE.Color(0xfff8f2), 0.35).getHex();
+    for (const [grow, opacity] of [
+      [1.045, 0.42],
+      [1.09, 0.2],
+    ]) {
+      const fuzz = core.clone();
+      fuzz.name = "";
+      fuzz.scale.multiplyScalar(grow);
+      fuzz.material = fur(tint, 1).clone();
+      fuzz.material.transparent = true;
+      fuzz.material.opacity = opacity;
+      fuzz.material.depthWrite = false;
+      fuzz.castShadow = false;
+      fuzz.receiveShadow = false;
+      core.parent.add(fuzz);
+    }
+  }
   return g;
 }
 
