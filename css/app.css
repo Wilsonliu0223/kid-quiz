@@ -1506,9 +1506,12 @@ body:has(#view-vision.view-active) #app {
   color: #3b2d7a;
   cursor: pointer;
 }
-.gifted-game-card:nth-child(5),
-.gifted-game-card:nth-child(6) {
+.gifted-game-card:nth-child(1),
+.gifted-game-card:nth-child(8) {
   grid-column: 1 / -1;
+}
+.gifted-speak {
+  margin: 0 0 10px;
 }
 .gifted-game-name {
   font-size: 1.08rem;

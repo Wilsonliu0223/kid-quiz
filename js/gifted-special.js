@@ -500,9 +500,8 @@ function mathItems(grade, rnd, n) {
     out.push(item("math", grade, `u-math-${i}`, q, packed, explain));
     i += 1;
   };
-  const hi = grade >= 34 ? 20 : grade >= 23 ? 12 : 9;
   while (out.length < n) {
-    const kind = out.length % 5;
+    const kind = out.length % 6;
     if (kind === 0) {
       const a = 1 + Math.floor(rnd() * 6);
       const d = 1 + Math.floor(rnd() * (grade >= 23 ? 4 : 3));
@@ -522,40 +521,35 @@ function mathItems(grade, rnd, n) {
         "每次乘 2。"
       );
     } else if (kind === 2) {
-      const x = 4 + Math.floor(rnd() * hi);
-      const y = 1 + Math.floor(rnd() * Math.min(8, x - 1));
+      const a = 2 + Math.floor(rnd() * 5);
+      const seq = [a, a + 2, a + 5, a + 9];
       add(
-        `盤子裡有 ${x} 顆草莓，吃掉 ${y} 顆，還剩幾顆？`,
-        pack(x - y, [x + y, y, x], rnd),
-        `${x}−${y}＝${x - y}。`
+        `找規律：${seq.join("、")}、？`,
+        pack(a + 14, [a + 13, a + 12, a + 16, seq[3] + 4], rnd),
+        "每次多加 1：加 2、加 3、加 4，再加 5。"
       );
     } else if (kind === 3) {
-      const p = 2 + Math.floor(rnd() * 6);
-      const k = 2 + Math.floor(rnd() * 4);
+      const even = 2 + Math.floor(rnd() * 4) * 2;
       add(
-        `${p} 個人，每人 ${k} 顆糖，一共幾顆？`,
-        pack(p * k, [p + k, p * (k + 1), k], rnd),
-        `${p}×${k}＝${p * k}。`
+        `哪一個數跟其他三個不同？ ${even}、${even + 2}、${even + 4}、${even + 5}`,
+        pack(even + 5, [even, even + 2, even + 4], rnd),
+        "前三個是雙數。"
+      );
+    } else if (kind === 4) {
+      const mid = 4 + Math.floor(rnd() * 6);
+      add(
+        `三個連續數的中間是 ${mid}，這三個數的和是？`,
+        pack(mid * 3, [mid * 3 + 1, mid * 2, mid + 3], rnd),
+        `${mid - 1}+${mid}+${mid + 1}＝${mid * 3}。`
       );
     } else {
-      const a = 3 + Math.floor(rnd() * 8);
-      const b = 3 + Math.floor(rnd() * 8);
-      const left = `${a}+${b}`;
-      const val = a + b;
-      if (val === 10) {
-        add(
-          `${left} 跟 10，哪個比較大？`,
-          pack("一樣大", [left, "10", "算不出來"], rnd),
-          `${val}＝10。`
-        );
-      } else {
-        const bigger = val > 10;
-        add(
-          `${left} 跟 10，哪個比較大？`,
-          pack(bigger ? left : "10", [bigger ? "10" : left, "一樣大", "算不出來"], rnd),
-          `${val} ${bigger ? ">" : "<"} 10。`
-        );
-      }
+      const b = 3 + Math.floor(rnd() * 6);
+      const gap = 2 + Math.floor(rnd() * 4);
+      add(
+        `甲比乙大 ${gap}，乙是 ${b}。甲是？`,
+        pack(b + gap, [b - gap, b, gap], rnd),
+        `${b}+${gap}＝${b + gap}。`
+      );
     }
   }
   return out;
@@ -577,7 +571,7 @@ function memItems(grade, rnd, n) {
   };
   const len = memLen(grade);
   while (out.length < n) {
-    const kind = out.length % 4;
+    const kind = out.length % 5;
     if (kind === 0) {
       const digits = [];
       while (digits.length < len) {
@@ -620,7 +614,7 @@ function memItems(grade, rnd, n) {
         `最後是${cols[cols.length - 1]}。`,
         { memSeq: seq, memAsk: "最後一個是？" }
       );
-    } else {
+    } else if (kind === 3) {
       const a = { s: pick(rnd, SHAPES), fill: 1 };
       const b = { s: pick(rnd, SHAPES.filter((s) => s !== a.s)), fill: 1 };
       const c = { s: pick(rnd, ["c", "q", "t", "d"]), fill: 0 };
@@ -637,6 +631,32 @@ function memItems(grade, rnd, n) {
             kind: "pick",
             choices: [map[which], { s: "c", fill: 1, n: 2 }, { s: "q", fill: 0 }, { s: "t", fill: 1, rot: 90 }],
           },
+        }
+      );
+    } else {
+      const cells = [
+        { s: "t", fill: 1 },
+        { s: "c", fill: 0 },
+        { s: "q", fill: 1 },
+        { s: "d", fill: 1 },
+      ];
+      const spots = [
+        ["左上", 0],
+        ["右上", 1],
+        ["左下", 2],
+        ["右下", 3],
+      ];
+      const [name, idx] = pick(rnd, spots);
+      const answer = cells[idx];
+      const choices = [answer, ...cells.filter((_, i) => i !== idx)];
+      add(
+        "記住格子裡的圖。",
+        { options: ["", "", "", ""], answer: 0 },
+        `剛才${name}是那張。`,
+        {
+          visMem: { kind: "grid2", cells },
+          memAsk: `剛才${name}是哪一個？`,
+          vis: { kind: "pick", choices },
         }
       );
     }

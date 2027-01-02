@@ -6,32 +6,36 @@ import {
   GIFTED_BANK,
   GIFTED_CAT_LABEL,
   GIFTED_GRADE_LABEL,
-} from "./gifted-bank.js?v=gifted-bank-v11";
+} from "./gifted-bank.js?v=gifted-bank-v12";
 import {
   visPromptHtml,
   visChoiceHtml,
   cellSvg,
 } from "./gifted-fig.js?v=gifted-fig-v4";
-import { makeSpecials } from "./gifted-special.js?v=gifted-sp-v2";
+import { makeSpecials } from "./gifted-special.js?v=gifted-sp-v3";
 
 const CATS = ["fig", "lang", "math", "mem"];
 const GAMES = {
+  daily: { title: "每日一小回" },
   lang: { title: "語文理解" },
   fig: { title: "圖形規律" },
   math: { title: "數量推理" },
   mem: { title: "記一串" },
   spd: { title: "快快找" },
   mix: { title: "綜合闖關" },
+  retry: { title: "錯題再練" },
 };
 const QUOTAS = {
-  10: [3, 3, 2, 2],
-  20: [5, 5, 5, 5],
-  60: [15, 15, 15, 15],
+  8: [2, 2, 2, 2],
+  12: [3, 3, 3, 3],
+  24: [6, 6, 6, 6],
 };
 const LIMIT_MS = {
+  8: 6 * 60 * 1000,
   10: 8 * 60 * 1000,
-  20: 18 * 60 * 1000,
-  60: 45 * 60 * 1000,
+  12: 10 * 60 * 1000,
+  16: 14 * 60 * 1000,
+  24: 20 * 60 * 1000,
 };
 const SPD_MS = 50 * 1000;
 const LOWER = { 56: 34, 34: 23, 23: 12 };
@@ -41,7 +45,7 @@ const $ = (sel) => document.querySelector(sel);
 let deps = null;
 let tick = null;
 let memTick = null;
-let pickN = 10;
+let pickN = 8;
 let pickGrade = 12;
 let pickMode = "mix";
 
@@ -53,7 +57,7 @@ function key() {
   return keyFor(pickMode);
 }
 
-const PAPER_VER = 12;
+const PAPER_VER = 14;
 
 function readStored(k) {
   try {
@@ -217,6 +221,7 @@ function familyOf(id) {
 }
 
 function takeCatBank(pool, n, rnd, famCap) {
+  if (n <= 0) return [];
   const seen = new Set(loadSeen());
   const fresh = shuffle(
     pool.filter((q) => !seen.has(q.id)),
@@ -229,11 +234,20 @@ function takeCatBank(pool, n, rnd, famCap) {
   const picked = [];
   const used = new Set();
   const famCount = {};
-  const visFirst = (arr) => [
-    ...arr.filter((q) => q.vis),
-    ...arr.filter((q) => !q.vis),
-  ];
-  const consider = [...visFirst(fresh), ...visFirst(rest)];
+  const prefer = (arr) => {
+    const cat = arr[0]?.cat;
+    if (cat === "fig") {
+      return [...arr.filter((q) => q.vis), ...arr.filter((q) => !q.vis)];
+    }
+    if (cat === "math") {
+      return [...arr.filter((q) => q.tag === "reason"), ...arr.filter((q) => q.tag !== "reason")];
+    }
+    if (cat === "mem") {
+      return [...arr.filter((q) => q.visMem), ...arr.filter((q) => !q.visMem)];
+    }
+    return arr;
+  };
+  const consider = [...prefer(fresh), ...prefer(rest)];
   const push = (q, ignoreFam) => {
     if (used.has(q.id)) return false;
     const fam = familyOf(q.id);
@@ -257,13 +271,14 @@ function takeCatBank(pool, n, rnd, famCap) {
 }
 
 function takeCat(pool, n, rnd, famCap) {
+  if (n <= 0) return [];
   const specials = shuffle(
     pool.filter((q) => q.special),
     rnd
   );
   const bank = pool.filter((q) => !q.special);
   const figHeavy = specials[0]?.cat === "fig" || bank[0]?.cat === "fig";
-  const ratio = figHeavy ? 0.7 : 0.45;
+  const ratio = figHeavy ? 0.8 : 0.45;
   const nSp = Math.min(specials.length, Math.max(1, Math.round(n * ratio)));
   const fromSp = specials.slice(0, nSp);
   const fromBank = takeCatBank(bank, n - fromSp.length, rnd, famCap);
@@ -274,11 +289,9 @@ function buildPaper(n, mode) {
   const rnd = seedRng(
     `${getSelectedChild()}|gifted-v6|${mode}|${n}|${pickGrade}|${Date.now()}`
   );
-  const cats = mode === "mix" ? CATS : [mode];
-  const quota =
-    mode === "mix"
-      ? QUOTAS[n] || QUOTAS[10]
-      : cats.map(() => n);
+  const mixed = mode === "mix" || mode === "daily";
+  const cats = mixed ? CATS : [mode];
+  const quota = mixed ? QUOTAS[n] || QUOTAS[8] : cats.map(() => n);
   const famCap = n >= 60 ? 2 : 1;
   const picked = [];
   cats.forEach((cat, i) => {
@@ -299,6 +312,7 @@ function buildPaper(n, mode) {
       answer,
       explain: q.explain,
       special: Boolean(q.special),
+      tag: q.tag || "",
       memSeq: q.memSeq || null,
       memAsk: q.memAsk || null,
       visMem: q.visMem
@@ -342,8 +356,8 @@ function scoreOf(st) {
 function bandOf(pct) {
   if (pct >= 90) return { title: "表現很好", hint: "這一檔大多都對。可以加長題數，或試下一個年級。" };
   if (pct >= 75) return { title: "不錯", hint: "四個向度裡，較低的那一塊可以再練。" };
-  if (pct >= 60) return { title: "還可以", hint: "先把這一檔的 10 題練熟，再加長。" };
-  return { title: "再練練", hint: "可改選較低年級，或先寫 10 題。" };
+  if (pct >= 60) return { title: "還可以", hint: "先把這一檔的短題練熟，再加長。" };
+  return { title: "再練練", hint: "可改選較低年級，或先做每日一小回。" };
 }
 
 const PAPER_DIFF = { 12: 0.72, 23: 0.95, 34: 1.22, 56: 1.55 };
@@ -407,7 +421,7 @@ function estimateIndex(st, sc) {
   if (p >= 0.7 && ratio <= 0.35) zTime = 0.35;
   else if (p >= 0.6 && ratio <= 0.5) zTime = 0.15;
   else if (ratio >= 0.97 && p < 0.85) zTime = -0.12;
-  const shrink = { 10: 0.55, 20: 0.78, 60: 0.92 }[st.n] || 0.7;
+  const shrink = { 8: 0.5, 12: 0.62, 16: 0.72, 24: 0.84 }[st.n] || 0.7;
   const z = clamp((zAcc + zTime * 0.5) * shrink, -2.2, 3);
   const index = clamp(Math.round(100 + 15 * z), 70, 145);
   const subscales = {};
@@ -425,11 +439,9 @@ function estimateIndex(st, sc) {
   else if (index >= 80) band = "中下";
   else band = "偏低（題可能太難，或還不熟）";
   const conf =
-    st.n >= 60
-      ? "60 題較穩，仍非正式智力測驗"
-      : st.n >= 20
-        ? "20 題誤差可能有 10 分上下"
-        : "10 題誤差很大，當參考即可";
+    st.n >= 24
+      ? "題數較多，仍非正式智力測驗"
+      : "題數不多，分數只供參考";
   return { index, subscales, band, conf, wp, expectedP, ratio, age };
 }
 
@@ -486,9 +498,96 @@ function needAge() {
 }
 
 function paperN(mode) {
-  if (mode === "mix") return QUOTAS[pickN] ? pickN : 10;
-  if (pickN >= 20) return 20;
-  return 10;
+  if (mode === "daily") return 8;
+  if (mode === "retry") return 10;
+  if (mode === "mix") return pickN >= 16 ? 24 : 12;
+  if (pickN >= 16) return 16;
+  if (pickN >= 12) return 12;
+  return 8;
+}
+
+function histKey() {
+  return `kid-quiz-gifted-hist-${getSelectedChild()}`;
+}
+
+function loadHist() {
+  try {
+    const a = JSON.parse(localStorage.getItem(histKey()) || "[]");
+    return Array.isArray(a) ? a : [];
+  } catch {
+    return [];
+  }
+}
+
+function pushHist(st, sc) {
+  const wrong = (st.items || [])
+    .filter((q, i) => !q.special && st.picks[i] !== q.answer)
+    .map((q) => q.id);
+  const row = {
+    at: st.finishedAt,
+    mode: st.mode,
+    grade: st.grade,
+    n: st.n,
+    ok: sc?.ok ?? 0,
+    total: sc?.total ?? 0,
+    by: sc?.by || null,
+    wrong,
+  };
+  localStorage.setItem(histKey(), JSON.stringify([row, ...loadHist()].slice(0, 7)));
+}
+
+function retryIds() {
+  const ids = [];
+  for (const row of loadHist()) {
+    for (const id of row.wrong || []) {
+      if (!ids.includes(id)) ids.push(id);
+    }
+  }
+  return ids;
+}
+
+function buildRetryPaper() {
+  const ids = retryIds();
+  const bank = ids
+    .map((id) => GIFTED_BANK.find((q) => q.id === id))
+    .filter(Boolean)
+    .slice(0, 10);
+  const rnd = seedRng(`${getSelectedChild()}|retry|${Date.now()}`);
+  return shuffle(bank, rnd).map((q) => {
+    const order = shuffle(q.options.map((_, i) => i), rnd);
+    const options = order.map((i) => q.options[i]);
+    const answer = order.indexOf(q.answer);
+    return {
+      id: q.id,
+      cat: q.cat,
+      grade: q.grade,
+      q: q.q,
+      options,
+      answer,
+      explain: q.explain,
+      special: false,
+      tag: q.tag || "",
+      memSeq: q.memSeq || null,
+      memAsk: q.memAsk || null,
+      visMem: q.visMem ? { kind: q.visMem.kind, cells: q.visMem.cells } : null,
+      vis: q.vis
+        ? {
+            kind: q.vis.kind,
+            cells: q.vis.cells,
+            cell: q.vis.cell,
+            choices: Array.isArray(q.vis.choices) ? order.map((i) => q.vis.choices[i]) : undefined,
+          }
+        : null,
+    };
+  });
+}
+
+function speakText(text) {
+  if (!text || typeof speechSynthesis === "undefined") return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "zh-TW";
+  speechSynthesis.speak(u);
 }
 
 function startNew() {
@@ -498,15 +597,19 @@ function startNew() {
     startSpd(age);
     return;
   }
-  const n = paperN(pickMode);
-  const items = buildPaper(n, pickMode);
+  const items = pickMode === "retry" ? buildRetryPaper() : buildPaper(paperN(pickMode), pickMode);
+  if (!items.length) {
+    deps.showWarn?.("還沒有錯題", "先完成一回有錯的手寫題，再來這裡練。");
+    return;
+  }
+  const n = items.length;
   saveState({
     mode: pickMode,
     startedAt: Date.now(),
     n,
     grade: pickGrade,
     ageYears: age,
-    limitMs: LIMIT_MS[n],
+    limitMs: LIMIT_MS[n] || LIMIT_MS[8],
     items,
     picks: items.map(() => -1),
     memOk: items.map(() => 0),
@@ -565,18 +668,18 @@ function renderDone(st) {
   const showIq = st.mode === "mix";
   hideIq(!showIq);
   $("#gifted-done-band").textContent = `${gameTitle(st)} · ${band.title}`;
+  $("#gifted-done-score").textContent = `答對 ${sc.ok} / ${sc.total}　（${sc.pct}%）`;
+  $("#gifted-done-break").textContent = catLine(sc);
   if (showIq) {
     const est = estimateIndex(st, sc);
     $("#gifted-done-iq").textContent = String(est.index);
     $("#gifted-done-iq-band").textContent = `${est.band} · ${est.age} 歲`;
     $("#gifted-done-msg").textContent =
-      `${st.n} 題 · ${gName} · 用時 ${used}（限時 ${formatMmSs(limitMsOf(st))}）。${est.conf}。${band.hint} 不是正式智力測驗。`;
+      `${st.n} 題 · ${gName} · 用時 ${used}（限時 ${formatMmSs(limitMsOf(st))}）。${est.conf}。${band.hint} 這回遊戲分數不是正式智力測驗。`;
   } else {
     $("#gifted-done-msg").textContent =
       `${st.n} 題 · ${gName} · 用時 ${used}（限時 ${formatMmSs(limitMsOf(st))}）。${band.hint} 不是正式智力測驗。`;
   }
-  $("#gifted-done-score").textContent = `答對 ${sc.ok} / ${sc.total}　（${sc.pct}%）`;
-  $("#gifted-done-break").textContent = catLine(sc);
   deps.showView("giftedDone");
 }
 
@@ -585,6 +688,13 @@ function finish(st) {
   saveState(st);
   if (st.items) {
     rememberSeen(st.items.filter((q) => !q.special).map((q) => q.id));
+    pushHist(st, scoreOf(st));
+  } else if (st.mode === "spd") {
+    pushHist(st, {
+      ok: st.hits || 0,
+      total: (st.hits || 0) + (st.miss || 0),
+      by: null,
+    });
   }
   stopTick();
   renderDone(st);
@@ -602,6 +712,8 @@ function renderQ() {
   $("#gifted-progress").textContent = `${GIFTED_CAT_LABEL[q.cat]} · ${st.idx + 1} / ${n}`;
   paintTimer(st);
   stopMem();
+  const speakBtn = $("#btn-gifted-speak");
+  if (speakBtn) speakBtn.hidden = (st.grade || pickGrade) !== 12;
   const mem = splitMem(q);
   const seqEl = $("#gifted-mem-seq");
   const studied = Boolean(st.memOk?.[st.idx]);
@@ -732,13 +844,23 @@ function renderParent() {
     const sub = CATS.filter((c) => sc.by[c]?.n)
       .map((c) => `${GIFTED_CAT_LABEL[c]} ${est.subscales[c]}`)
       .join("　");
-    lines.unshift(`參考指數 ${est.index}（${est.band}）　${est.age} 歲`, est.conf);
-    lines.push(`向度指數：${sub}`);
+    lines.push(`這回遊戲分數 ${est.index}（${est.band}）　${est.age} 歲`, est.conf);
+    lines.push(`向度分數：${sub}`);
     lines.push(
-      "算法：對錯依題庫年級加權，再對照年齡該檔的預期答對率，快且準會微調；短測驗會往 100 收縮。不是官方魏氏／WISC，不能當鑑定或 PR。"
+      "算法：對錯依題庫年級加權，再對照年齡該檔的預期答對率，快且準會微調；短測驗會往中間收縮。不是官方魏氏／WISC，不能當鑑定或 PR。"
     );
   } else {
-    lines.push("單一關卡只看對錯，不給參考指數。不是官方測驗。");
+    lines.push("這一關先看對錯。不是官方測驗。");
+  }
+  const hist = loadHist();
+  if (hist.length) {
+    lines.push("");
+    lines.push("近幾次：");
+    hist.forEach((row) => {
+      const when = row.at ? new Date(row.at).toLocaleString("zh-TW", { hour12: false }) : "";
+      const name = GAMES[row.mode]?.title || row.mode;
+      lines.push(`${when}　${name}　${row.ok}/${row.total}`);
+    });
   }
   lines.push("");
   st.items.forEach((q, i) => {
@@ -985,6 +1107,14 @@ export function initGifted(d) {
     st.idx += 1;
     saveState(st);
     renderQ();
+  });
+  $("#btn-gifted-speak")?.addEventListener("click", () => {
+    const st = loadState();
+    const q = st?.items?.[st.idx];
+    if (!q) return;
+    const mem = splitMem(q);
+    const studied = Boolean(st.memOk?.[st.idx]);
+    speakText(mem && !studied ? $("#gifted-q")?.textContent : mem ? mem.ask : q.q);
   });
   $("#btn-gifted-submit")?.addEventListener("click", () => {
     const st = loadState();

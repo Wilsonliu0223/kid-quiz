@@ -15,7 +15,7 @@
     <title>家裡練習</title>
     <script>
       (function () {
-        var V = "48.29";
+        var V = "48.32";
         var key = "kid-quiz-cache-ver";
         var prev = localStorage.getItem(key);
         localStorage.setItem(key, V);
@@ -33,7 +33,7 @@
       })();
     </script>
     <link rel="manifest" href="manifest.json" />
-    <link rel="stylesheet" href="css/app.css?v=app-v48.13" />
+    <link rel="stylesheet" href="css/app.css?v=app-v48.14" />
     <link rel="stylesheet" href="css/anqi.css?v=anqi-v20" />
     <script type="importmap">
       {
@@ -113,7 +113,7 @@
             </button>
             <button type="button" class="card card-gifted" id="btn-start-gifted">
               <span class="card-title">思考練習</span>
-              <span class="card-desc">語文 · 圖形 · 記憶 · 快快找</span>
+              <span class="card-desc">語文 · 圖形 · 數量 · 記憶 · 快快找</span>
             </button>
             <button type="button" class="card card-life" id="btn-start-life">
               <span class="card-title">生活觀察</span>
@@ -3330,16 +3330,16 @@
         <div class="gifted-intro-body">
           <h2 class="gifted-title">思考練習</h2>
           <p id="gifted-intro-fresh">
-            五個小遊戲對齊常見智力測驗會碰到的作業：語文、圖形規律、數量、記一串、快快找。學校若有團體推理或個別測驗，題型會比較眼熟。
-            每次會混進新抽的特別題：語文找共同點、圖形轉一轉、數列每次不一樣、記圖再選、快快找有時找不一樣。
+            小遊戲對齊常見推理作業：語文、圖形、數量、記一串、快快找，也可以綜合闖關。每天可先做一小回。
+            每次會混進新抽的特別題。圖形以看圖為主，數量以找規律為主。
             <strong>全是自編遊戲，不是魏氏／WISC、不是市府真題，不能當鑑定或 PR。</strong>
           </p>
           <div id="gifted-mode-box" class="gifted-mode-box">
-            <p class="gifted-mode-label">題數（快快找不看這個）</p>
+            <p class="gifted-mode-label">題數（快快找、每日一小回、錯題再練不看這個）</p>
             <div class="gifted-seg">
-              <button type="button" class="gifted-seg-btn is-on" data-gifted-n="10">10 題</button>
-              <button type="button" class="gifted-seg-btn" data-gifted-n="20">20 題</button>
-              <button type="button" class="gifted-seg-btn" data-gifted-n="60">60 題</button>
+              <button type="button" class="gifted-seg-btn is-on" data-gifted-n="8">8 題</button>
+              <button type="button" class="gifted-seg-btn" data-gifted-n="12">12 題</button>
+              <button type="button" class="gifted-seg-btn" data-gifted-n="16">16 題</button>
             </div>
             <p class="gifted-mode-label">年級</p>
             <div class="gifted-seg">
@@ -3359,9 +3359,14 @@
               inputmode="decimal"
               placeholder="例如 7"
             />
-            <p class="gifted-mode-hint">綜合闖關才會給參考指數。其他關卡只看對錯與速度。</p>
+            <p class="gifted-mode-hint">寫完先看各類對錯。綜合闖關另給這回遊戲分數，題少時只供參考。</p>
           </div>
           <div class="gifted-games" id="gifted-games">
+            <button type="button" class="gifted-game-card" data-gifted-game="daily">
+              <span class="gifted-game-name">每日一小回</span>
+              <span class="gifted-game-desc">四類各 2 題，大約 5 分鐘</span>
+              <span class="gifted-game-tag" data-gifted-tag="daily"></span>
+            </button>
             <button type="button" class="gifted-game-card" data-gifted-game="lang">
               <span class="gifted-game-name">語文理解</span>
               <span class="gifted-game-desc">反義、類比、哪一個不同類</span>
@@ -3369,17 +3374,17 @@
             </button>
             <button type="button" class="gifted-game-card" data-gifted-game="fig">
               <span class="gifted-game-name">圖形規律</span>
-              <span class="gifted-game-desc">刪異、旋轉、鏡射、裡外對調、上下位置</span>
+              <span class="gifted-game-desc">看圖找規律、旋轉、鏡射、裡外對調</span>
               <span class="gifted-game-tag" data-gifted-tag="fig"></span>
             </button>
             <button type="button" class="gifted-game-card" data-gifted-game="math">
               <span class="gifted-game-name">數量推理</span>
-              <span class="gifted-game-desc">數列、比多少、想一想</span>
+              <span class="gifted-game-desc">數列、規律、條件想一想</span>
               <span class="gifted-game-tag" data-gifted-tag="math"></span>
             </button>
             <button type="button" class="gifted-game-card" data-gifted-game="mem">
               <span class="gifted-game-name">記一串</span>
-              <span class="gifted-game-desc">看完收起來再答，不能偷看</span>
+              <span class="gifted-game-desc">看完收起來再答，也會記圖的位置</span>
               <span class="gifted-game-tag" data-gifted-tag="mem"></span>
             </button>
             <button type="button" class="gifted-game-card" data-gifted-game="spd">
@@ -3389,8 +3394,13 @@
             </button>
             <button type="button" class="gifted-game-card" data-gifted-game="mix">
               <span class="gifted-game-name">綜合闖關</span>
-              <span class="gifted-game-desc">四種混在一起，比較像一場測驗</span>
+              <span class="gifted-game-desc">四種混在一起。選 8 或 12 出 12 題，選 16 出 24 題</span>
               <span class="gifted-game-tag" data-gifted-tag="mix"></span>
+            </button>
+            <button type="button" class="gifted-game-card" data-gifted-game="retry">
+              <span class="gifted-game-name">錯題再練</span>
+              <span class="gifted-game-desc">重做最近錯過的手寫題，最多 10 題</span>
+              <span class="gifted-game-tag" data-gifted-tag="retry"></span>
             </button>
           </div>
         </div>
@@ -3418,6 +3428,7 @@
         </header>
         <div class="gifted-quiz-body">
           <p class="gifted-q" id="gifted-q"></p>
+          <button type="button" class="btn btn-secondary gifted-speak" id="btn-gifted-speak" hidden>讀題</button>
           <p class="gifted-mem-seq" id="gifted-mem-seq" hidden></p>
           <div class="gifted-fig" id="gifted-fig" hidden></div>
           <div class="gifted-choices" id="gifted-choices"></div>
@@ -3432,11 +3443,11 @@
       <section id="view-gifted-done" class="view view-hidden" aria-label="思考挑戰完成">
         <header class="app-header">
           <h2 class="result-title" id="gifted-done-band">寫完了</h2>
-          <p class="gifted-iq-label" id="gifted-done-iq-label">參考指數</p>
-          <p class="gifted-iq" id="gifted-done-iq">—</p>
-          <p class="gifted-iq-band" id="gifted-done-iq-band"></p>
           <p class="gifted-done-score" id="gifted-done-score">0 / 10</p>
           <p id="gifted-done-break"></p>
+          <p class="gifted-iq-label" id="gifted-done-iq-label">這回遊戲分數</p>
+          <p class="gifted-iq" id="gifted-done-iq">—</p>
+          <p class="gifted-iq-band" id="gifted-done-iq-band"></p>
           <p id="gifted-done-msg"></p>
         </header>
         <footer class="result-footer">
@@ -3662,7 +3673,7 @@
         el.hidden = false;
         el.textContent = msg;
       };
-      import("./js/app.js?v=app-v48.76").catch((e) => {
+      import("./js/app.js?v=app-v48.79").catch((e) => {
         console.error(e);
         showLoadError(
           `程式載入失敗：${e.message || e}。請關閉分頁重開；若仍無效請到瀏覽器設定清除此網站快取。`,
